@@ -48,5 +48,17 @@ const categories = [
   {label:'Molhos', items:['sauce']},
   {label:'Pão de cima', items:['top']}
 ]
-const builder={categories,catalog,change,layout,prices,total,money}
+const builder={quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}
 if(typeof module!=='undefined') module.exports=builder
+
+function quote(stack,auto=true){
+ const addTop=auto && stack.includes('bottom') && !stack.includes('top')
+ const layers=addTop?[...stack,'top']:[...stack]
+ return {layers,addTop,price:total(layers)}
+}
+function cartTotal(cart){
+ return cart.reduce((sum,item)=>sum+item.price,0)
+}
+function describe(item){
+ return layout(item.layers).slice(1).map(layer=>catalog[layer.id]).join(' · ')
+}

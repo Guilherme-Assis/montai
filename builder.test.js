@@ -42,3 +42,20 @@ test('categorias cobrem o catálogo uma vez, da base ao topo',()=>{
  assert.deepEqual(categories[0].items,['bottom'])
  assert.deepEqual(categories.at(-1).items,['top'])
 })
+const {quote,cartTotal,describe}=require('./packages/builder')
+test('fecha apenas com base, respeita opção e evita duplicidade',()=>{
+ assert.equal(quote([]).price,0)
+ assert.equal(quote(['beef']).price,900)
+ assert.equal(quote(['bottom'],false).price,300)
+ assert.equal(quote(['bottom','top']).price,599)
+ assert.deepEqual(quote(['bottom','beef']).layers,['bottom','beef','top'])
+})
+test('sacola preserva as camadas e preços de cada montagem',()=>{
+ const layers=['bottom','beef']
+ const a=quote(layers)
+ layers.push('beef')
+ const b=quote(layers,false)
+ assert.equal(cartTotal([a,b]),3599)
+ assert.equal(describe(a),'Base brioche · Carne 130 g · Topo brioche')
+ assert.equal(cartTotal([b]),2100)
+})

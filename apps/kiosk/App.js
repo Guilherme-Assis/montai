@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
-import {Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
-const {categories,catalog,change,layout,prices,total,money}=require('../../packages/builder')
+import {Modal,Easing,Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
+const {quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}=require('../../packages/builder')
 const art={
  slate:require('./assets/slate.png'),bottom:require('./assets/bottom.png'),
  top:require('./assets/top.png'),beef:require('./assets/beef.png'),
@@ -8,67 +8,97 @@ const art={
  bacon:require('./assets/bacon.png'),onion:require('./assets/onion.png'),
  tomato:require('./assets/tomato.png'),cheddar:require('./assets/cheddar.png')
 }
-function Layer({item,w}) {
- const drop=React.useRef(new Animated.Value(item.id==='slate'?0:-100)).current
+const orange='#ff8644',white='#fff6eb',panel='#272528'
+const row={flexDirection:'row',alignItems:'center',gap:8}
+const title={color:white,fontWeight:'800',fontSize:20}
+function Btn({text,onPress,active,disabled,label}){
+ return <Pressable accessibilityRole="button" accessibilityLabel={label||text} disabled={disabled} onPress={onPress}
+ style={{paddingHorizontal:13,minWidth:44,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:18,backgroundColor:active?orange:panel,opacity:disabled ? .48 : 1}}>
+ <Text style={{color:active?'#23150e':white,fontWeight:'700'}}>{text}</Text></Pressable>
+}
+function Layer({item,w,open,index}){
+ const drop=React.useRef(new Animated.Value(item.id==='slate'?0:1)).current
  React.useEffect(()=>{
-   Animated.spring(drop,{toValue:0,damping:16,useNativeDriver:true}).start()
+  Animated.sequence([
+   Animated.timing(drop,{toValue:0,duration:290,easing:Easing.in(Easing.quad),useNativeDriver:true}),
+   Animated.timing(drop,{toValue:0.035,duration:75,easing:Easing.out(Easing.quad),useNativeDriver:true}),
+   Animated.timing(drop,{toValue:0,duration:90,easing:Easing.in(Easing.quad),useNativeDriver:true})
+  ]).start()
  },[drop])
+ const size=item.width*w/100
  return <Animated.Image source={art[item.id]} resizeMode="stretch" style={{
-   position:'absolute',width:w*item.width/100,height:w*item.height/100,
-   left:w*(100-item.width)/200,bottom:w*(item.y-item.height/2)/100,
-   transform:[{translateY:drop}]
+  position:'absolute',left:(w-size)/2,width:size,height:w*item.height/100,
+  bottom:w*(item.y-item.height/2)/100,
+  filter:[{dropShadow:{offsetX:0,offsetY:open?8:3,standardDeviation:open?6:3,color:index?'#210c0066':'#0009'}}],
+  transform:[{translateY:Animated.multiply(drop,-w*.48)}]
  }}/>
 }
-const row={flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8}
-function Action({title,press,disabled,label}) {
- return <Pressable accessibilityRole="button" accessibilityLabel={label||title}
- disabled={disabled} onPress={press} style={{opacity:disabled ? .35 : 1,padding:12,minWidth:44,minHeight:44,backgroundColor:'#34302e',borderRadius:14}}>
- <Text style={{color:'#ffab78',fontWeight:'bold',textAlign:'center'}}>{title}</Text></Pressable>
-}
 export default function App(){
- const [step,setStep]=useState(0)
- const [stack,setStack]=useState([])
- const [open,setOpen]=useState(false)
+ const [stack,set]=useState([]),[step,go]=useState(0),[open,split]=useState(false)
+ const [auto,toggle]=useState(true),[cart,save]=useState([]),[show,view]=useState(false)
+ const [busy,lock]=useState(false)
  const {width,height}=useWindowDimensions()
- const w=Math.min(width-28,height*.36,660)
- return <View style={{flex:1,paddingTop:48,backgroundColor:'#111214',alignItems:'center'}}>
-  <Text style={{color:'#ff8646',fontWeight:'bold'}}>DON BURGUERIA</Text>
-  <Text style={{fontSize:26,fontWeight:'900',color:'white'}}>Monte seu lanche</Text>
-  <View style={{width:w,height:w*.79,overflow:'hidden'}}>
-   {layout(stack,open&&stack.length>1).map(item=><Layer key={item.key} item={item} w={w}/>)}
-  </View>
-  <Text accessibilityLiveRegion="polite" style={{color:'#ffab78',fontSize:22,fontWeight:'800',marginBottom:8}}>Total {money(total(stack))}</Text>
-  <View style={row}>
-   <Action title={open&&stack.length>1?'Juntar':'Separar'} disabled={stack.length<2} press={()=>setOpen(!open)}/>
-   <Action title="Desfazer" disabled={!stack.length} press={()=>setStack(s=>s.slice(0,-1))}/>
-   <Action title="Limpar" disabled={!stack.length} press={()=>{setStep(0);setStack([]);setOpen(false)}}/>
-  </View>
-  <Text style={{color:'#eee',margin:12}}>Preços de teste • {stack.length} {stack.length===1?'camada':'camadas'}</Text>
-  <View style={{...row,flexWrap:'wrap',width:'100%',maxWidth:760,marginBottom:12,gap:5}}>
-   {categories.map(({label},i)=><Pressable key={label} accessibilityRole="button"
-     accessibilityState={{selected:step===i}} onPress={()=>setStep(i)}
-     style={{width:'31%',minHeight:44,alignItems:'center',justifyContent:'center',backgroundColor:step===i?'#ff8243':'#27272a',borderRadius:12}}>
-     <Text style={{fontWeight:'700',fontSize:13,color:step===i?'#21150e':'white'}}>{i+1} · {label}</Text>
-   </Pressable>)}
-  </View>
-  <ScrollView key={step} style={{width:'100%',maxWidth:760}} contentContainerStyle={{paddingBottom:48,flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8}}>
-  {categories[step].items.map(id=>{
-    const name=catalog[id]
-    const n=stack.filter(k=>k===id).length
-    const full=n>0&&(id==='bottom'||id==='top')
-    return <View key={id} style={{width:categories[step].items.length===1?'70%':'46%',borderRadius:16,backgroundColor:n?'#43291d':'#222326'}}>
-     <Pressable accessibilityRole="button" accessibilityLabel={'Adicionar '+name+' por '+money(prices[id])} disabled={full} onPress={()=>setStack(s=>change(s,id))} style={{alignItems:'center',paddingVertical:6}}>
-      <Image source={art[id]} style={{width:74,height:51}} resizeMode="stretch"/>
-      <Text style={{color:'white',fontWeight:'bold',fontSize:13}}>{name}</Text>
-      <Text style={{color:'#ffab78',fontWeight:'bold'}}>{money(prices[id])}</Text>
-     </Pressable>
-     <View style={{...row,gap:1}}>
-      <Action title="−" label={'Retirar '+name} disabled={!n} press={()=>setStack(s=>change(s,id,-1))}/>
-      <Text style={{color:'white',minWidth:16,textAlign:'center'}}>{n}</Text>
-      <Action title="+" label={'Mais '+name} disabled={full} press={()=>setStack(s=>change(s,id))}/>
-     </View>
-    </View>
-  })}
-  </ScrollView>
+ const w=Math.min(width-20,height*.36,660), order=quote(stack,auto)
+ const tabs=React.useRef(null)
+ function reset(){set([]);go(0);split(false);toggle(true);tabs.current?.scrollTo({x:0})}
+ function edit(id,d){
+  if(id==='top')toggle(d>0)
+  set(s=>change(s,id,d))
+ }
+ function add(){
+  if(busy||!stack.length)return
+  lock(true);split(false);set(order.layers)
+  setTimeout(()=>{save(c=>[...c,order]);reset();lock(false);view(true)},480)
+ }
+ const bar={...row,justifyContent:'space-between'}
+ return <View style={{flex:1,backgroundColor:'#141316',paddingHorizontal:14,paddingTop:height<700?28:48,paddingBottom:28}}>
+ <View style={bar}><Text style={{...title,fontSize:30,fontStyle:'italic',color:orange}}>Montaí</Text>
+ <Btn text={'Carrinho · '+cart.length} onPress={()=>view(true)} disabled={busy}/></View>
+ <View pointerEvents={busy?'none':'auto'} style={{flex:1}}>
+ <ScrollView contentContainerStyle={{gap:10,paddingBottom:18}}>
+ <Text style={{...title,marginTop:10}}>Monte seu lanche</Text>
+ <View style={{alignSelf:'center',width:w,height:w*.8,overflow:'hidden'}}>
+ {layout(stack,open&&stack.length>1).map((item,i)=><Layer key={item.key} item={item} w={w} open={open} index={i}/>)}
+ </View>
+ <View style={{...row,justifyContent:'center',flexWrap:'wrap'}}>
+ <Btn text={open?'Juntar':'Separar'} disabled={stack.length<2} onPress={()=>split(!open)}/>
+ <Btn text="Desfazer" disabled={!stack.length} onPress={()=>{if(stack.at(-1)==='top')toggle(false);set(stack.slice(0,-1))}}/>
+ <Btn text="Limpar" disabled={!stack.length} onPress={reset}/>
+ </View>
+ <ScrollView ref={tabs} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={row}>
+ {categories.map(({label,items},i)=>{
+ const n=stack.filter(k=>items.includes(k)).length
+ return <Btn key={label} text={label+(n?' · '+n:'')} active={i===step} onPress={()=>go(i)}/>
+ })}
+ </ScrollView>
+ {categories[step].items.map(id=>{
+ const n=stack.filter(k=>k===id).length
+ const full=n>0&&['bottom','top'].includes(id)
+ return <View key={id} style={{...row,backgroundColor:'#211f22',padding:8,borderRadius:18,flexWrap:'wrap'}}>
+ <Pressable disabled={full} onPress={()=>edit(id,1)} style={{...row,flex:1,minWidth:138}}>
+ <Image source={art[id]} resizeMode="stretch" style={{width:width<370?44:68,height:50}}/>
+ <View style={{flex:1}}><Text style={{...title,fontSize:14}}>{catalog[id]}</Text><Text style={{color:orange}}>{money(prices[id])}</Text></View>
+ </Pressable>
+ <Btn text="−" label={'Retirar '+catalog[id]} disabled={!n} onPress={()=>edit(id,-1)}/>
+ <Text style={{color:white}}>{n}</Text>
+ <Btn text="+" active label={'Adicionar '+catalog[id]} disabled={full} onPress={()=>edit(id,1)}/>
+ </View>})}
+ </ScrollView></View>
+ {stack.includes('bottom')&&!stack.includes('top')&&<Pressable disabled={busy} onPress={()=>toggle(!auto)} accessibilityRole="checkbox" accessibilityState={{checked:auto}} style={{minHeight:44,justifyContent:'center'}}>
+ <Text style={{color:white}}>{auto?'☑':'☐'} Fechar com brioche · {money(prices.top)} {auto?'inclusos':''}</Text></Pressable>}
+ <Text style={{color:'#cabeb5',marginVertical:6}}>Preços de teste</Text>
+ <Btn active disabled={busy||!stack.length} text={'Adicionar ao carrinho  ·  '+money(order.price)} onPress={add}/>
+ <Modal visible={show} transparent animationType="slide" onRequestClose={()=>view(false)}>
+ <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'#0009'}}>
+ <View style={{backgroundColor:'#181719',padding:22,paddingBottom:42,borderRadius:24,maxHeight:'85%',gap:16}}>
+ <Text style={title}>Seu carrinho</Text>
+ <ScrollView>{!cart.length&&<Text style={{color:white}}>Seu carrinho está vazio.</Text>}
+ {cart.map((line,i)=><View key={i} style={{gap:8,marginBottom:16}}>
+ <View style={bar}><Text style={{color:white}}>Lanche {i+1} · {money(line.price)}</Text>
+ <Btn text="Remover" onPress={()=>save(cart.filter((_,j)=>i!==j))}/></View>
+ <Text style={{color:'#dacfc6'}}>{describe(line)}</Text></View>)}</ScrollView>
+ <Text style={title}>Total · {money(cartTotal(cart))}</Text>
+ <Btn text="Voltar à montagem" active onPress={()=>view(false)}/>
+ </View></View></Modal>
  </View>
 }

@@ -11,11 +11,11 @@ Abra a pasta que contém este README no VS Code. Com Docker e a extensão Dev Co
 
 ## Onde editar
 
-- apps/kiosk/App.js contém a tela piloto da Don Burgueria.
+- apps/kiosk/App.js contém a tela do Montaí.
 - apps/kiosk/assets contém os dez PNGs. O molho é ilustrativo.
 - packages/builder/index.js compartilha catálogo, regras e posições entre web e React Native.
 - reference mantém a versão web aprovada.
 
-Teste manual em celular e tablet vertical — comece com a pedra vazia, adicione base, carne, cheddar, outra carne e topo. Separe, retire uma carne, desfaça e limpe. Os recheios seguem a ordem de inclusão. Cada metade do brioche é opcional e única.
+Teste manual em celular e tablet vertical — comece com a pedra vazia, adicione base, carne, cheddar, outra carne e topo. Separe, retire uma carne, desfaça e limpe. Os recheios seguem a ordem de inclusão. Cada metade do brioche é única. Se houver base sem topo, o fechamento automático vem marcado e seu preço já entra no total. Desmarque para manter o lanche aberto. O carrinho é local e se perde ao recarregar o app ou a página.
 
 A primeira versão não processa vendas. O ambiente não inclui emulador, credenciais ou infraestrutura de produção.
