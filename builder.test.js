@@ -39,8 +39,8 @@ test('total acompanha adições, remoções e pão único',()=>{
 test('categorias cobrem o catálogo uma vez, da base ao topo',()=>{
  const {categories}=require('./packages/builder')
  assert.deepEqual(categories.flatMap(c=>c.items).sort(),Object.keys(catalog).sort())
- assert.deepEqual(categories[0].items,['bottom'])
- assert.deepEqual(categories.at(-1).items,['top'])
+ assert.equal(categories[0].items.length,4)
+ assert.equal(categories.at(-1).items.length,4)
 })
 const {quote,cartTotal,describe}=require('./packages/builder')
 test('fecha apenas com base, respeita opção e evita duplicidade',()=>{
@@ -58,4 +58,30 @@ test('sacola preserva as camadas e preços de cada montagem',()=>{
  assert.equal(cartTotal([a,b]),3599)
  assert.equal(describe(a),'Base brioche · Carne 130 g · Topo brioche')
  assert.equal(cartTotal([b]),2100)
+})
+test('cada base recebe o seu topo e trocar qualquer metade preserva recheios',()=>{
+ const {categories}=require('./packages/builder')
+ const bases=categories[0].items,tops=categories.at(-1).items
+ bases.forEach((base,i)=>{
+  const stack=[base,'chicken','prato']
+  assert.deepEqual(quote(stack).layers,[...stack,tops[i]])
+  assert.equal(quote(stack,false).price,total(stack))
+  tops.forEach((top,j)=>{
+   const changed=change(stack,top)
+   assert.deepEqual(ids(changed),['slate',bases[j],'chicken','prato',top])
+   assert.equal(quote(changed).price,total(changed))
+   assert.deepEqual(ids(change(changed,base)),['slate',...stack,tops[i]])
+  })
+ })
+})
+test('todos os 33 PNGs estão registrados nas duas interfaces',()=>{
+ const fs=require('node:fs')
+ const names=['slate',...Object.keys(catalog)]
+ assert.equal(names.length,33)
+ const app=fs.readFileSync('apps/kiosk/App.js','utf8')
+ for(const id of names){
+  assert.ok(fs.existsSync('apps/kiosk/assets/'+id+'.png'))
+  assert.ok(app.includes("require('./assets/"+id+".png')"))
+  assert.ok(layout([id]).at(-1).height>0)
+ }
 })

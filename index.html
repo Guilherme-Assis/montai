@@ -49,7 +49,7 @@ dialog article{padding:16px 0;border-bottom:1px solid #373338}dialog p{color:var
 <div id="groups" role="group" aria-label="Categorias"></div>
 <aside></aside>
 <bottom-bar>
-<label hidden><input type="checkbox" checked>Fechar com brioche (+ <span id="topPrice"></span>)</label>
+<label hidden><input type="checkbox" checked><span id="topPrice"></span></label>
 <section><small id="summary"></small><small>Preços de teste</small></section>
 <footer><button id="add">Adicionar ao carrinho <strong aria-live="polite"></strong></button></footer>
 </bottom-bar></main>
@@ -59,7 +59,7 @@ dialog article{padding:16px 0;border-bottom:1px solid #373338}dialog p{color:var
 const $=s=>document.querySelector(s)
 const art=id=>'./apps/kiosk/assets/'+id+'.png'
 let stack=[],expanded=false,step=0,cart=[]
-$("#topPrice").textContent=money(prices.top)
+let historyStack=[]
 const tabs=categories.map(({label},i)=>{
  const tab=document.createElement('button')
  tab.onclick=()=>{step=i;draw();$('aside').scrollTop=0;tab.scrollIntoView({inline:'center',block:'nearest'})}
@@ -67,12 +67,14 @@ const tabs=categories.map(({label},i)=>{
  return tab
 })
 function edit(id,d){
- if(id==='top')$('input').checked=d>0
+ historyStack.push([stack,$('input').checked])
+ if(isTop(id))$('input').checked=d>0
  stack=change(stack,id,d)
  draw()
 }
 const cards={}
-for(const [id,name] of Object.entries(catalog)){
+for(const id of categories.flatMap(c=>c.items)){
+ const name=catalog[id]
  const card=cards[id]=document.createElement('article')
  card.className='card'
  card.innerHTML='<button class="pick"><img alt="" src="'+art(id)+'"><span>'+name+'<em>'+money(prices[id])+'</em></span></button><div class="counter"><button aria-label="Retirar '+name+'">−</button><span></span><button class="orange" aria-label="Adicionar '+name+'">+</button></div>'
@@ -84,12 +86,14 @@ for(const [id,name] of Object.entries(catalog)){
 function draw(){
  if(stack.length<2)expanded=false
  const order=quote(stack,$('input').checked)
- $('label').hidden=!stack.includes('bottom')||stack.includes('top')
+ $('label').hidden=!order.lid
+ if(order.lid)$('#topPrice').textContent=catalog[order.lid]+' (+ '+money(prices[order.lid])+')'
  $('#summary').textContent=stack.length+(stack.length===1?' camada':' camadas')+(order.addTop?' + topo incluso':'')
  $('#hint').hidden=!!stack.length
  $('#spread').disabled=stack.length<2
  $('#spread').textContent=expanded?'Juntar':'Separar'
- $('#add').disabled=$('#undo').disabled=$('#clearAll').disabled=!stack.length
+ $('#undo').disabled=!historyStack.length
+ $('#add').disabled=$('#clearAll').disabled=!stack.length
  $('strong').textContent=money(order.price)
  $('#bag span').textContent=cart.length
  tabs.forEach((tab,i)=>{
@@ -104,7 +108,7 @@ function draw(){
   card.querySelector('.counter span').textContent=n
   const [pick,minus,plus]=card.querySelectorAll('button')
   minus.disabled=!n
-  pick.disabled=plus.disabled=n>0&&['bottom','top'].includes(id)
+  pick.disabled=plus.disabled=n>0&&isBread(id)
  }
  const old=new Map([...$('#stage').children].map(el=>[el.dataset.key,el]))
  layout(stack,expanded).forEach(({id,key,width,height,y},i)=>{
@@ -120,7 +124,7 @@ function draw(){
  old.forEach(el=>el.remove())
 }
 function clearStack(){
- stack=[];step=0;$('input').checked=true;draw()
+ historyStack=[];stack=[];step=0;$('input').checked=true;draw()
  $('#groups').scrollLeft=0;$('aside').scrollTop=0
 }
 function showCart(){
@@ -147,7 +151,7 @@ $('#add').onclick=()=>{
  },matchMedia('(prefers-reduced-motion: reduce)').matches?0:510)
 }
 $('input').onchange=draw
-$('#undo').onclick=()=>{if(stack.pop()==='top')$('input').checked=false;draw()}
+$('#undo').onclick=()=>{if(historyStack.length){const [previous,checked]=historyStack.pop();stack=previous;$('input').checked=checked}draw()}
 $('#clearAll').onclick=clearStack
 $('#spread').onclick=()=>{expanded=!expanded;draw()}
 draw()

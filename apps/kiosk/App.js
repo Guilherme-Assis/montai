@@ -1,7 +1,31 @@
 import React,{useState} from 'react'
 import {Modal,Easing,Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
-const {quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}=require('../../packages/builder')
+const {isBread,isTop,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}=require('../../packages/builder')
 const art={
+ arugula:require('./assets/arugula.png'),
+ aus:require('./assets/aus.png'),
+ ausTop:require('./assets/ausTop.png'),
+ baconese:require('./assets/baconese.png'),
+ bbq:require('./assets/bbq.png'),
+ butter:require('./assets/butter.png'),
+ butterTop:require('./assets/butterTop.png'),
+ caramel:require('./assets/caramel.png'),
+ chicken:require('./assets/chicken.png'),
+ chimichurri:require('./assets/chimichurri.png'),
+ crispy:require('./assets/crispy.png'),
+ farofa:require('./assets/farofa.png'),
+ green:require('./assets/green.png'),
+ mozzarella:require('./assets/mozzarella.png'),
+ parm:require('./assets/parm.png'),
+ parmTop:require('./assets/parmTop.png'),
+ pesto:require('./assets/pesto.png'),
+ prato:require('./assets/prato.png'),
+ ranch:require('./assets/ranch.png'),
+ rings:require('./assets/rings.png'),
+ sausage:require('./assets/sausage.png'),
+ sour:require('./assets/sour.png'),
+ veggie:require('./assets/veggie.png'),
+
  slate:require('./assets/slate.png'),bottom:require('./assets/bottom.png'),
  top:require('./assets/top.png'),beef:require('./assets/beef.png'),
  sauce:require('./assets/sauce.png'),lettuce:require('./assets/lettuce.png'),
@@ -39,10 +63,12 @@ export default function App(){
  const [busy,lock]=useState(false)
  const {width,height}=useWindowDimensions()
  const w=Math.min(width-20,height*.36,660), order=quote(stack,auto)
+ const historyStack=React.useRef([])
  const tabs=React.useRef(null)
- function reset(){set([]);go(0);split(false);toggle(true);tabs.current?.scrollTo({x:0})}
+ function reset(){historyStack.current=[];set([]);go(0);split(false);toggle(true);tabs.current?.scrollTo({x:0})}
  function edit(id,d){
-  if(id==='top')toggle(d>0)
+  historyStack.current.push([stack,auto])
+  if(isTop(id))toggle(d>0)
   set(s=>change(s,id,d))
  }
  function add(){
@@ -62,7 +88,7 @@ export default function App(){
  </View>
  <View style={{...row,justifyContent:'center',flexWrap:'wrap'}}>
  <Btn text={open?'Juntar':'Separar'} disabled={stack.length<2} onPress={()=>split(!open)}/>
- <Btn text="Desfazer" disabled={!stack.length} onPress={()=>{if(stack.at(-1)==='top')toggle(false);set(stack.slice(0,-1))}}/>
+ <Btn text="Desfazer" disabled={!historyStack.current.length} onPress={()=>{const [previous,checked]=historyStack.current.pop();set(previous);toggle(checked)}}/>
  <Btn text="Limpar" disabled={!stack.length} onPress={reset}/>
  </View>
  <ScrollView ref={tabs} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={row}>
@@ -73,7 +99,7 @@ export default function App(){
  </ScrollView>
  {categories[step].items.map(id=>{
  const n=stack.filter(k=>k===id).length
- const full=n>0&&['bottom','top'].includes(id)
+ const full=n>0&&isBread(id)
  return <View key={id} style={{...row,backgroundColor:'#211f22',padding:8,borderRadius:18,flexWrap:'wrap'}}>
  <Pressable disabled={full} onPress={()=>edit(id,1)} style={{...row,flex:1,minWidth:138}}>
  <Image source={art[id]} resizeMode="stretch" style={{width:width<370?44:68,height:50}}/>
@@ -84,8 +110,8 @@ export default function App(){
  <Btn text="+" active label={'Adicionar '+catalog[id]} disabled={full} onPress={()=>edit(id,1)}/>
  </View>})}
  </ScrollView></View>
- {stack.includes('bottom')&&!stack.includes('top')&&<Pressable disabled={busy} onPress={()=>toggle(!auto)} accessibilityRole="checkbox" accessibilityState={{checked:auto}} style={{minHeight:44,justifyContent:'center'}}>
- <Text style={{color:white}}>{auto?'☑':'☐'} Fechar com brioche · {money(prices.top)} {auto?'inclusos':''}</Text></Pressable>}
+ {order.lid&&<Pressable disabled={busy} onPress={()=>toggle(!auto)} accessibilityRole="checkbox" accessibilityState={{checked:auto}} style={{minHeight:44,justifyContent:'center'}}>
+ <Text style={{color:white}}>{auto?'☑':'☐'} {catalog[order.lid]} · {money(prices[order.lid])} {auto?'inclusos':''}</Text></Pressable>}
  <Text style={{color:'#cabeb5',marginVertical:6}}>Preços de teste</Text>
  <Btn active disabled={busy||!stack.length} text={'Adicionar ao carrinho  ·  '+money(order.price)} onPress={add}/>
  <Modal visible={show} transparent animationType="slide" onRequestClose={()=>view(false)}>
