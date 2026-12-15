@@ -30,5 +30,15 @@ function layout(stack,open=false) {
     return {id,key:i+'-'+id,width:w*scale,height:h*scale,y}
   })
 }
-const builder={catalog,change,layout}
+// Preços de demonstração em centavos por unidade.
+const prices = Object.freeze({
+  bottom:300, beef:900, cheddar:350, bacon:500, lettuce:100,
+  tomato:100, onion:150, sauce:200, top:299
+})
+function total(stack) {
+  return stack.reduce((sum,id)=>sum+prices[id],0)
+}
+const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
+const money = cents => currency.format(cents/100)
+const builder={catalog,change,layout,prices,total,money}
 if(typeof module!=='undefined') module.exports=builder

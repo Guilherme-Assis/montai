@@ -23,3 +23,16 @@ test('montagem alta permanece enquadrada',()=>{
   assert.ok(items.at(-1).y+items.at(-1).height*.3<100)
  }
 })
+const {catalog,prices,total,money}=require('./packages/builder')
+test('preços em centavos para todo o catálogo',()=>{
+ for(const id of Object.keys(catalog)) assert.ok(Number.isSafeInteger(prices[id])&&prices[id]>0)
+ assert.equal(total([]),0)
+ assert.match(money(299),/R\$\s2,99/)
+})
+test('total acompanha adições, remoções e pão único',()=>{
+ const base=['bottom','beef','cheddar','bacon','onion','sauce','top']
+ assert.equal(total(change(base,'top')),2699)
+ const doubled=change(base,'beef')
+ assert.equal(total([...doubled,'lettuce','tomato']),3799)
+ assert.equal(total(change(doubled,'beef',-1)),2699)
+})

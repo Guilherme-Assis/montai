@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
-const {catalog,change,layout}=require('../../packages/builder')
+const {catalog,change,layout,prices,total,money}=require('../../packages/builder')
 const art={
  slate:require('./assets/slate.png'),bottom:require('./assets/bottom.png'),
  top:require('./assets/top.png'),beef:require('./assets/beef.png'),
@@ -29,27 +29,29 @@ export default function App(){
  const [stack,setStack]=useState([])
  const [open,setOpen]=useState(false)
  const {width,height}=useWindowDimensions()
- const w=Math.min(width-28,height*.47,660)
+ const w=Math.min(width-28,height*.42,660)
  return <View style={{flex:1,paddingTop:48,backgroundColor:'#111214',alignItems:'center'}}>
   <Text style={{color:'#ff8646',fontWeight:'bold'}}>DON BURGUERIA</Text>
   <Text style={{fontSize:26,fontWeight:'900',color:'white'}}>Monte seu lanche</Text>
   <View style={{width:w,height:w*.79,overflow:'hidden'}}>
    {layout(stack,open&&stack.length>1).map(item=><Layer key={item.key} item={item} w={w}/>)}
   </View>
+  <Text accessibilityLiveRegion="polite" style={{color:'#ffab78',fontSize:22,fontWeight:'800',marginBottom:8}}>Total {money(total(stack))}</Text>
   <View style={row}>
    <Action title={open&&stack.length>1?'Juntar':'Separar'} disabled={stack.length<2} press={()=>setOpen(!open)}/>
    <Action title="Desfazer" disabled={!stack.length} press={()=>setStack(s=>s.slice(0,-1))}/>
    <Action title="Limpar" disabled={!stack.length} press={()=>{setStack([]);setOpen(false)}}/>
   </View>
-  <Text style={{color:'#eee',margin:12}}>Toque para adicionar • {stack.length} {stack.length===1?'camada':'camadas'}</Text>
+  <Text style={{color:'#eee',margin:12}}>Preços de teste • {stack.length} {stack.length===1?'camada':'camadas'}</Text>
   <ScrollView style={{width:'100%',maxWidth:760}} contentContainerStyle={{paddingBottom:48,flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8}}>
   {Object.entries(catalog).map(([id,name])=>{
     const n=stack.filter(k=>k===id).length
     const full=n>0&&(id==='bottom'||id==='top')
     return <View key={id} style={{width:width<390?'46%':'31%',borderRadius:16,backgroundColor:n?'#43291d':'#222326'}}>
-     <Pressable accessibilityRole="button" accessibilityLabel={'Adicionar '+name} disabled={full} onPress={()=>setStack(s=>change(s,id))} style={{alignItems:'center',paddingVertical:6}}>
+     <Pressable accessibilityRole="button" accessibilityLabel={'Adicionar '+name+' por '+money(prices[id])} disabled={full} onPress={()=>setStack(s=>change(s,id))} style={{alignItems:'center',paddingVertical:6}}>
       <Image source={art[id]} style={{width:74,height:51}} resizeMode="stretch"/>
       <Text style={{color:'white',fontWeight:'bold',fontSize:13}}>{name}</Text>
+      <Text style={{color:'#ffab78',fontWeight:'bold'}}>{money(prices[id])}</Text>
      </Pressable>
      <View style={{...row,gap:1}}>
       <Action title="−" label={'Retirar '+name} disabled={!n} press={()=>setStack(s=>change(s,id,-1))}/>
