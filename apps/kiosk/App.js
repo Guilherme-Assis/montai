@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
-import {ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
-const {recipes,toggle}=require('../../packages/builder')
+import {Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
+const {catalog,change,layout}=require('../../packages/builder')
 const art={
  slate:require('./assets/slate.png'),bottom:require('./assets/bottom.png'),
  top:require('./assets/top.png'),beef:require('./assets/beef.png'),
@@ -8,35 +8,56 @@ const art={
  bacon:require('./assets/bacon.png'),onion:require('./assets/onion.png'),
  tomato:require('./assets/tomato.png'),cheddar:require('./assets/cheddar.png')
 }
-art.double=art.beef
-const labels={beef:'Carne',double:'2ª carne',cheddar:'Cheddar',bacon:'Bacon',lettuce:'Alface',tomato:'Tomate',onion:'Cebola',sauce:'Molho'}
-const sizes={slate:[92,64,0],bottom:[63,49,9],sauce:[59,39,2],lettuce:[70,44,4],beef:[64,51,9],double:[64,51,9],cheddar:[65,42,4],bacon:[68,43,4],tomato:[62,38,4],onion:[56,35,3],top:[65,63,12]}
-const row={flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'}
-function Button({label,selected,press,icon}){
- return <Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={press}
- style={{alignItems:'center',justifyContent:'center',minHeight:48,padding:12,borderRadius:15,backgroundColor:selected?'#ff8447':'#28282c'}}>
- {icon&&<Image source={icon} style={{width:58,height:42}} resizeMode="stretch"/>}
- <Text style={{color:selected?'#21120b':'white',fontWeight:'700'}}>{label}</Text></Pressable>
+function Layer({item,w}) {
+ const drop=React.useRef(new Animated.Value(item.id==='slate'?0:-100)).current
+ React.useEffect(()=>{
+   Animated.spring(drop,{toValue:0,damping:16,useNativeDriver:true}).start()
+ },[drop])
+ return <Animated.Image source={art[item.id]} resizeMode="stretch" style={{
+   position:'absolute',width:w*item.width/100,height:w*item.height/100,
+   left:w*(100-item.width)/200,bottom:w*(item.y-item.height/2)/100,
+   transform:[{translateY:drop}]
+ }}/>
+}
+const row={flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8}
+function Action({title,press,disabled,label}) {
+ return <Pressable accessibilityRole="button" accessibilityLabel={label||title}
+ disabled={disabled} onPress={press} style={{opacity:disabled ? .35 : 1,padding:12,minWidth:44,minHeight:44,backgroundColor:'#34302e',borderRadius:14}}>
+ <Text style={{color:'#ffab78',fontWeight:'bold',textAlign:'center'}}>{title}</Text></Pressable>
 }
 export default function App(){
- const [name,setName]=useState('Corleone')
- const [layers,setLayers]=useState(recipes.Corleone)
+ const [stack,setStack]=useState([])
  const [open,setOpen]=useState(false)
- const w=Math.min(useWindowDimensions().width-32,680)
- function reset(n){setName(n);setLayers(recipes[n]);setOpen(false)}
- const gap=open?(68-layers.reduce((s,k)=>s+sizes[k][2],0))/(layers.length-1):0
- let y=18
- return <ScrollView style={{backgroundColor:'#101113'}} contentContainerStyle={{paddingVertical:60,alignItems:'center',gap:16}}>
- <Text style={{fontWeight:'900',color:'#ff8447',fontSize:26}}>Don Burgueria</Text>
- <View style={row}>{Object.keys(recipes).map(n=><Button key={n} label={n} selected={name===n} press={()=>reset(n)}/>)}</View>
- <View style={{width:w,height:w}}>
- {layers.map((k,i)=>{
- const [a,b,h]=sizes[k]
- y+=h+(i?gap:0)
- return <Image key={k} source={art[k]} resizeMode="stretch" style={{position:'absolute',width:w*a/100,height:w*b/100,left:w*(100-a)/200,bottom:w*(y-b/2)/100,transform:[{scaleX:k==='double'?-1:1}]}}/>
- })}
+ const {width,height}=useWindowDimensions()
+ const w=Math.min(width-28,height*.47,660)
+ return <View style={{flex:1,paddingTop:48,backgroundColor:'#111214',alignItems:'center'}}>
+  <Text style={{color:'#ff8646',fontWeight:'bold'}}>DON BURGUERIA</Text>
+  <Text style={{fontSize:26,fontWeight:'900',color:'white'}}>Monte seu lanche</Text>
+  <View style={{width:w,height:w*.79,overflow:'hidden'}}>
+   {layout(stack,open&&stack.length>1).map(item=><Layer key={item.key} item={item} w={w}/>)}
+  </View>
+  <View style={row}>
+   <Action title={open&&stack.length>1?'Juntar':'Separar'} disabled={stack.length<2} press={()=>setOpen(!open)}/>
+   <Action title="Desfazer" disabled={!stack.length} press={()=>setStack(s=>s.slice(0,-1))}/>
+   <Action title="Limpar" disabled={!stack.length} press={()=>{setStack([]);setOpen(false)}}/>
+  </View>
+  <Text style={{color:'#eee',margin:12}}>Toque para adicionar • {stack.length} {stack.length===1?'camada':'camadas'}</Text>
+  <ScrollView style={{width:'100%',maxWidth:760}} contentContainerStyle={{paddingBottom:48,flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8}}>
+  {Object.entries(catalog).map(([id,name])=>{
+    const n=stack.filter(k=>k===id).length
+    const full=n>0&&(id==='bottom'||id==='top')
+    return <View key={id} style={{width:width<390?'46%':'31%',borderRadius:16,backgroundColor:n?'#43291d':'#222326'}}>
+     <Pressable accessibilityRole="button" accessibilityLabel={'Adicionar '+name} disabled={full} onPress={()=>setStack(s=>change(s,id))} style={{alignItems:'center',paddingVertical:6}}>
+      <Image source={art[id]} style={{width:74,height:51}} resizeMode="stretch"/>
+      <Text style={{color:'white',fontWeight:'bold',fontSize:13}}>{name}</Text>
+     </Pressable>
+     <View style={{...row,gap:1}}>
+      <Action title="−" label={'Retirar '+name} disabled={!n} press={()=>setStack(s=>change(s,id,-1))}/>
+      <Text style={{color:'white',minWidth:16,textAlign:'center'}}>{n}</Text>
+      <Action title="+" label={'Mais '+name} disabled={full} press={()=>setStack(s=>change(s,id))}/>
+     </View>
+    </View>
+  })}
+  </ScrollView>
  </View>
- <View style={row}><Button label={open?'Fechar lanche':'Ver camadas'} press={()=>setOpen(!open)}/><Button label="Restaurar" press={()=>reset(name)}/></View>
- <View style={[row,{width:w}]}>{Object.keys(labels).map(k=><Button key={k} icon={art[k]} label={labels[k]} selected={layers.includes(k)} press={()=>setLayers(prev=>toggle(prev,k))}/>)}</View>
- </ScrollView>
 }

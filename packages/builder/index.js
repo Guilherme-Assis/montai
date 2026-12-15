@@ -1,15 +1,34 @@
-const recipes = {
- Corleone:['slate','bottom','sauce','lettuce','beef','double','cheddar','bacon','tomato','onion','top'],
- Rizzuto:['slate','bottom','sauce','beef','cheddar','bacon','onion','top']
+const catalog = {
+  bottom: 'Base brioche', beef: 'Carne 130 g', cheddar: 'Cheddar',
+  bacon: 'Bacon', lettuce: 'Alface', tomato: 'Tomate',
+  onion: 'Cebola roxa', sauce: 'Molho da casa', top: 'Topo brioche'
 }
-function toggle(layers,id){
- const selected=new Set(layers)
- if(selected.delete(id)){
-   if(id==='beef')selected.delete('double')
- }else{
-   selected.add(id)
-   if(id==='double')selected.add('beef')
- }
- return recipes.Corleone.filter(x=>selected.has(x))
+const sizes = {
+  slate:[92,64,0], bottom:[63,49,9], sauce:[59,39,2], lettuce:[70,44,4],
+  beef:[64,51,9], cheddar:[65,42,4], bacon:[68,43,4], tomato:[62,38,4],
+  onion:[56,35,3], top:[65,63,12]
 }
-module.exports={recipes,toggle}
+function change(stack,id,delta=1) {
+  if (!Object.hasOwn(catalog,id)) return stack
+  const i=stack.lastIndexOf(id)
+  if (delta<0) return i<0 ? stack : stack.filter((_,j)=>j!==i)
+  if (i>=0 && (id==='bottom'||id==='top')) return stack
+  return [...stack,id]
+}
+// A lista registra os toques. As metades do pão envolvem o recheio.
+function layout(stack,open=false) {
+  const keys=['slate',...stack]
+  const rank=k=>({slate:-2,bottom:-1,top:1}[k]||0)
+  const indices=keys.map((_,i)=>i).sort((a,b)=>rank(keys[a])-rank(keys[b]))
+  const gap=open?10:0
+  const height=stack.reduce((s,k)=>s+sizes[k][2]+gap,0)
+  const scale=Math.min(1,76/(height+41))
+  let y=height*scale<40?44-height*scale/2:24*scale
+  return indices.map(i=>{
+    const id=keys[i], [w,h,step]=sizes[id]
+    if(i) y+=(step+gap)*scale
+    return {id,key:i+'-'+id,width:w*scale,height:h*scale,y}
+  })
+}
+const builder={catalog,change,layout}
+if(typeof module!=='undefined') module.exports=builder
