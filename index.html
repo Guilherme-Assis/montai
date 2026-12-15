@@ -21,16 +21,35 @@ article img{display:block;width:76px;height:53px;margin:auto}footer{gap:0;font-w
 @media(prefers-reduced-motion:reduce){figure img{transition:none;animation:none}}
 strong{color:#ffac78;font-size:21px}small{font-size:12px;color:#ccc}article em{display:block;color:#ffac78;font:600 13px system-ui;margin-top:3px}
 figure{width:min(100%,39vh)}
+#groups{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:5px 0 14px}
+#groups button{font-size:13px;padding:2px}
+#groups [aria-pressed=true]{background:#ff803d;color:#241208}
+aside{grid-template-columns:repeat(2,1fr)}
+aside.single{grid-template-columns:1fr}
+aside.single article:not([hidden]){display:flex;align-items:center;padding:4px 12px}
+aside.single article>button{display:grid;grid-template-columns:40% 60%;align-items:center;padding:0}
+aside.single img{grid-row:span 2;width:100%;height:60px}
+aside.single footer{min-width:112px}
+@media(max-width:365px){aside.single article:not([hidden]){display:block}}
+@media(max-height:720px){figure{width:31vh}}
 </style>
 <main><header><section><b>Don Burgueria</b><output aria-live="polite"></output></section>
 <h1>Monte seu lanche</h1><figure></figure>
 <section style="margin-bottom:10px"><small>Preços de teste</small><strong aria-live="polite"></strong></section><nav><button id="spread">Separar</button><button id="undo">Desfazer</button><button id="clearAll">Limpar</button></nav></header>
-<p>Toque no ingrediente para adicionar uma camada.</p><aside></aside></main>
+<div id="groups" role="group" aria-label="Categorias"></div><aside></aside></main>
 <script src="./packages/builder/index.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const art=id=>'./apps/kiosk/assets/'+id+'.png'
 let stack=[],expanded=false
+let step=0
+const tabs=categories.map(({label},i)=>{
+ const tab=document.createElement('button')
+ tab.textContent=(i+1)+' · '+label
+ tab.onclick=()=>{step=i;draw(stack);window.scrollTo(0,0)}
+ $('#groups').append(tab)
+ return tab
+})
 const cards={}
 for(const [id,name] of Object.entries(catalog)){
  const card=cards[id]=document.createElement('article')
@@ -43,6 +62,8 @@ for(const [id,name] of Object.entries(catalog)){
 }
 function draw(next){
  stack=next
+ tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',step===i))
+ $('aside').classList.toggle('single',categories[step].items.length===1)
  $('strong').textContent='Total '+money(total(stack))
  if(stack.length<2)expanded=false
  $('#spread').disabled=stack.length<2
@@ -50,6 +71,7 @@ function draw(next){
  $('#undo').disabled=$('#clearAll').disabled=!stack.length
  $('output').textContent=stack.length+(stack.length===1?' camada':' camadas')
  for(const [id,card] of Object.entries(cards)){
+  card.hidden=!categories[step].items.includes(id)
   const n=stack.filter(k=>k===id).length
   card.classList.toggle('on',n>0)
   card.querySelector('span').textContent=n
@@ -72,7 +94,7 @@ function draw(next){
  old.forEach(el=>el.remove())
 }
 $('#undo').onclick=()=>draw(stack.slice(0,-1))
-$('#clearAll').onclick=()=>draw([])
+$('#clearAll').onclick=()=>{step=0;draw([]);window.scrollTo(0,0)}
 $('#spread').onclick=()=>{expanded=!expanded;draw(stack)}
 draw([])
 </script></html>

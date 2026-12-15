@@ -36,3 +36,9 @@ test('total acompanha adições, remoções e pão único',()=>{
  assert.equal(total([...doubled,'lettuce','tomato']),3799)
  assert.equal(total(change(doubled,'beef',-1)),2699)
 })
+test('categorias cobrem o catálogo uma vez, da base ao topo',()=>{
+ const {categories}=require('./packages/builder')
+ assert.deepEqual(categories.flatMap(c=>c.items).sort(),Object.keys(catalog).sort())
+ assert.deepEqual(categories[0].items,['bottom'])
+ assert.deepEqual(categories.at(-1).items,['top'])
+})

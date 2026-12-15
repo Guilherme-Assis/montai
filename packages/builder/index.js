@@ -40,5 +40,13 @@ function total(stack) {
 }
 const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const money = cents => currency.format(cents/100)
-const builder={catalog,change,layout,prices,total,money}
+const categories = [
+  {label:'Pão', items:['bottom']},
+  {label:'Carnes', items:['beef']},
+  {label:'Queijos', items:['cheddar']},
+  {label:'Adicionais', items:['bacon','lettuce','tomato','onion']},
+  {label:'Molhos', items:['sauce']},
+  {label:'Pão de cima', items:['top']}
+]
+const builder={categories,catalog,change,layout,prices,total,money}
 if(typeof module!=='undefined') module.exports=builder
