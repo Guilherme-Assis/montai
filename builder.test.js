@@ -1,0 +1,6 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {recipes,toggle}=require('./packages/builder')
+test('retira ambas as carnes',()=>assert.deepEqual(toggle(recipes.Corleone,'beef'),recipes.Corleone.filter(x=>!['beef','double'].includes(x))))
+test('repõe a segunda carne em ordem',()=>assert.deepEqual(toggle(toggle(recipes.Corleone,'beef'),'double'),recipes.Corleone))
+test('restaura Rizzuto',()=>assert.deepEqual(toggle(toggle(recipes.Rizzuto,'tomato'),'tomato'),recipes.Rizzuto))
