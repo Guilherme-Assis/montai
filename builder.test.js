@@ -85,3 +85,46 @@ test('todos os 33 PNGs estão registrados nas duas interfaces',()=>{
   assert.ok(layout([id]).at(-1).height>0)
  }
 })
+const {createSession}=require('./packages/builder')
+function started(){
+ const f=createSession()
+ f.screen().actions[0].run()
+ f.screen().rows[1].run()
+ f.add(quote(['bottom','beef']))
+ return f
+}
+test('extras, revisão e remoção recalculam o total',()=>{
+ const f=started()
+ f.screen().rows[0].more()
+ f.screen().rows[0].more()
+ f.screen().rows[0].less()
+ f.screen().actions[0].run()
+ f.screen().rows[2].more()
+ f.screen().actions[0].run()
+ assert.equal(cartTotal(f.s.cart),3097)
+ f.screen().rows[1].remove()
+ assert.equal(cartTotal(f.s.cart),2098)
+})
+test('não emite senha na falha e preserva sequência entre clientes',()=>{
+ const f=started()
+ f.goto('payment');f.screen().rows[0].run();f.screen().actions[1].run()
+ assert.equal(f.s.ticket,'')
+ f.screen().actions[0].run()
+ const approve=f.screen().actions[0].run
+ approve();approve()
+ assert.equal(f.s.ticket,'001')
+ assert.ok(f.expired(f.s.updated+20000))
+ f.reset()
+ assert.equal(f.s.cart.length,0)
+ f.goto('mode');f.screen().rows[0].run();f.add(quote(['beef']))
+ f.goto('payment');f.screen().rows[2].run();f.screen().actions[0].run()
+ assert.equal(f.s.ticket,'002')
+ assert.match(f.screen().info,/pendente/)
+})
+test('meios configuráveis e expiração',()=>{
+ const f=createSession(['Cartão'])
+ f.goto('payment')
+ assert.deepEqual(f.screen().rows.map(r=>r.name),['Cartão'])
+ assert.equal(f.expired(f.s.updated+89999),false)
+ assert.ok(f.expired(f.s.updated+90000))
+})

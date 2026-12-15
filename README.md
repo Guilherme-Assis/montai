@@ -16,6 +16,14 @@ Abra a pasta que contém este README no VS Code. Com Docker e a extensão Dev Co
 - packages/builder/index.js compartilha catálogo, regras e posições entre web e React Native.
 - reference mantém a versão web aprovada.
 
-Teste manual em celular e tablet vertical — comece com a pedra vazia, adicione base, carne, cheddar, outra carne e topo. Separe, retire uma carne, desfaça e limpe. Os recheios seguem a ordem de inclusão. A seleção de uma metade do pão ajusta a outra ao mesmo tipo. Cada metade é única. Se houver base sem topo, o fechamento automático vem marcado e seu preço já entra no total. Desmarque para manter o lanche aberto. O carrinho é local e se perde ao recarregar o app ou a página.
+Teste manual em celular e tablet vertical — toque para começar, selecione o consumo e, com a pedra vazia, adicione base, carne, cheddar, outra carne e topo. Separe, retire uma carne, desfaça e limpe. Os recheios seguem a ordem de inclusão. A seleção de uma metade do pão ajusta a outra ao mesmo tipo. Cada metade é única. Se houver base sem topo, o fechamento automático vem marcado e seu preço já entra no total. Desmarque para manter o lanche aberto. O carrinho é local e se perde ao recarregar o app ou a página.
 
 A primeira versão não processa vendas. O ambiente não inclui emulador, credenciais ou infraestrutura de produção.
+
+## Sprint 4 · Simulador local
+
+Escolha o consumo, monte o lanche e adicione ao carrinho. Os acompanhamentos e as bebidas são opcionais e valem para o pedido inteiro. O carrinho permite remover itens, voltar à montagem, alterar o consumo e cancelar o pedido.
+
+Para testar os meios disponíveis, passe uma lista a createSession em index.html e apps/kiosk/App.js. Por padrão, Pix e cartão permitem simular aprovação ou falha. A opção Caixa emite uma senha pendente. Nenhum pedido chega à cozinha, impressora ou instituição financeira.
+
+Cada instância numera as senhas a partir de 001 até o aplicativo ser reiniciado ou a página recarregada. A sessão é limpa após 90 segundos sem interação ou 20 segundos na tela de senha. Para testar, adicione um lanche, simule uma falha, troque para caixa e confirme a senha pendente. Comece outro pedido e confira o carrinho vazio.

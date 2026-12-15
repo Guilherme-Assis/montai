@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
-import {Modal,Easing,Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
-const {isBread,isTop,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}=require('../../packages/builder')
+import {AppState,Easing,Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
+const {createSession,isBread,isTop,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}=require('../../packages/builder')
 const art={
  arugula:require('./assets/arugula.png'),
  aus:require('./assets/aus.png'),
@@ -59,7 +59,9 @@ function Layer({item,w,open,index}){
 }
 export default function App(){
  const [stack,set]=useState([]),[step,go]=useState(0),[open,split]=useState(false)
- const [auto,toggle]=useState(true),[cart,save]=useState([]),[show,view]=useState(false)
+ const [auto,toggle]=useState(true)
+ const [f]=useState(()=>createSession())
+ const [,refresh]=useState(0)
  const [busy,lock]=useState(false)
  const {width,height}=useWindowDimensions()
  const w=Math.min(width-20,height*.36,660), order=quote(stack,auto)
@@ -74,12 +76,66 @@ export default function App(){
  function add(){
   if(busy||!stack.length)return
   lock(true);split(false);set(order.layers)
-  setTimeout(()=>{save(c=>[...c,order]);reset();lock(false);view(true)},480)
+  setTimeout(()=>{f.add(order);reset();lock(false);renderPage()},480)
  }
  const bar={...row,justifyContent:'space-between'}
- return <View style={{flex:1,backgroundColor:'#141316',paddingHorizontal:14,paddingTop:height<700?28:48,paddingBottom:28}}>
+ function renderPage(){
+  if(f.s.page==='home'){reset();lock(false)}
+  refresh(v=>v+1)
+ }
+ function run(action){
+  if(f.expired())f.reset()
+  else {f.s.updated=Date.now();action()}
+  renderPage()
+ }
+ function touch(){
+  if(f.expired()){f.reset();renderPage()}
+  else if(f.s.page!=='receipt')f.s.updated=Date.now()
+ }
+ React.useEffect(()=>{
+  const timer=setInterval(()=>{if(f.expired()){f.reset();renderPage()}},500)
+  const sub=AppState.addEventListener('change',state=>{
+   if(state==='active'&&f.expired()){f.reset();renderPage()}
+  })
+  return ()=>{clearInterval(timer);sub.remove()}
+ },[])
+ const {page,cart}=f.s
+ if(page!=='build'){
+  const model=f.screen()
+  const home=page==='home'
+  return <View onTouchStart={touch} style={{flex:1,backgroundColor:'#141316'}}>
+   <ScrollView key={page} contentContainerStyle={{flexGrow:1,justifyContent:'center',padding:22,paddingVertical:52,maxWidth:740,width:'100%',alignSelf:'center',gap:16}}>
+    <Text style={{color:orange,fontWeight:'900',fontStyle:'italic',fontSize:34}}>Montaí</Text>
+    <Text style={{...title,fontSize:page==='receipt'?58:34}}>{model.title}</Text>
+    {home&&<View style={{width:w,height:w*.8,alignSelf:'center'}}>
+     {layout(['bottom','lettuce','beef','cheddar','bacon','tomato','top']).map((item,i)=><Layer key={item.key} item={item} w={w} index={i}/>)}
+    </View>}
+    {!!model.info&&<Text style={{color:'#e1d5cd',fontSize:17}}>{model.info}</Text>}
+    {model.rows.map((r,i)=>{
+     const Box=r.run?Pressable:View
+     return <Box key={i} onPress={r.run?()=>run(r.run):undefined} style={{...bar,backgroundColor:panel,borderRadius:20,padding:14,flexWrap:'wrap'}}>
+      <View style={{flex:1,minWidth:140,gap:6}}>
+       <Text style={{...title,fontSize:17}}>{r.name}</Text>
+       <Text style={{color:'#edc6ac'}}>{r.detail}</Text>
+      </View>
+      {r.run&&<Text style={{...title,color:orange}}>→</Text>}
+      {r.more&&<View style={row}>
+       <Btn label={'Retirar '+r.name} text="−" disabled={!r.count} onPress={()=>run(r.less)}/>
+       <Text style={title}>{r.count}</Text>
+       <Btn label={'Adicionar '+r.name} active text="+" onPress={()=>run(r.more)}/>
+      </View>}
+      {r.remove&&<Btn text="Remover" onPress={()=>run(r.remove)}/>}
+     </Box>
+    })}
+    {!!cart.length&&<Text style={title}>Total · {model.amount}</Text>}
+    {model.actions.map(a=><Btn key={a.label} text={a.label} active={a.primary} onPress={()=>run(a.run)}/>)}
+    <Text style={{color:'#c5b7ac'}}>Demonstração • Preços de teste • Sem cobrança</Text>
+   </ScrollView>
+  </View>
+ }
+ return <View onTouchStart={touch} style={{flex:1,backgroundColor:'#141316',paddingHorizontal:14,paddingTop:height<700?28:48,paddingBottom:28}}>
  <View style={bar}><Text style={{...title,fontSize:30,fontStyle:'italic',color:orange}}>Montaí</Text>
- <Btn text={'Carrinho · '+cart.length} onPress={()=>view(true)} disabled={busy}/></View>
+ <Btn text={'Carrinho · '+cart.length} onPress={()=>run(()=>f.goto('cart'))} disabled={busy}/></View>
  <View pointerEvents={busy?'none':'auto'} style={{flex:1}}>
  <ScrollView contentContainerStyle={{gap:10,paddingBottom:18}}>
  <Text style={{...title,marginTop:10}}>Monte seu lanche</Text>
@@ -112,19 +168,7 @@ export default function App(){
  </ScrollView></View>
  {order.lid&&<Pressable disabled={busy} onPress={()=>toggle(!auto)} accessibilityRole="checkbox" accessibilityState={{checked:auto}} style={{minHeight:44,justifyContent:'center'}}>
  <Text style={{color:white}}>{auto?'☑':'☐'} {catalog[order.lid]} · {money(prices[order.lid])} {auto?'inclusos':''}</Text></Pressable>}
- <Text style={{color:'#cabeb5',marginVertical:6}}>Preços de teste</Text>
+ <Text style={{color:'#cabeb5',marginVertical:6}}>{f.s.mode} · Preços de teste</Text>
  <Btn active disabled={busy||!stack.length} text={'Adicionar ao carrinho  ·  '+money(order.price)} onPress={add}/>
- <Modal visible={show} transparent animationType="slide" onRequestClose={()=>view(false)}>
- <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'#0009'}}>
- <View style={{backgroundColor:'#181719',padding:22,paddingBottom:42,borderRadius:24,maxHeight:'85%',gap:16}}>
- <Text style={title}>Seu carrinho</Text>
- <ScrollView>{!cart.length&&<Text style={{color:white}}>Seu carrinho está vazio.</Text>}
- {cart.map((line,i)=><View key={i} style={{gap:8,marginBottom:16}}>
- <View style={bar}><Text style={{color:white}}>Lanche {i+1} · {money(line.price)}</Text>
- <Btn text="Remover" onPress={()=>save(cart.filter((_,j)=>i!==j))}/></View>
- <Text style={{color:'#dacfc6'}}>{describe(line)}</Text></View>)}</ScrollView>
- <Text style={title}>Total · {money(cartTotal(cart))}</Text>
- <Btn text="Voltar à montagem" active onPress={()=>view(false)}/>
- </View></View></Modal>
  </View>
 }

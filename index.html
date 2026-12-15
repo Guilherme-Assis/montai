@@ -29,18 +29,38 @@ bottom-bar{border-top:1px solid #353437;padding:8px 0 max(12px,env(safe-area-ins
 label{display:flex;align-items:center;gap:6px;min-height:38px;font-size:13px;cursor:pointer}input{accent-color:var(--accent);width:19px;height:19px}
 footer button{width:100%;border-radius:18px;min-height:58px;display:flex;align-items:center;justify-content:space-between;font-size:16px}
 footer strong{font-size:19px}bottom-bar section{margin:3px 2px 9px}
-dialog{background:#1b1a1d;border:1px solid #494345;border-radius:24px;color:inherit;width:min(94%,490px);padding:22px;max-height:85dvh}
-dialog::backdrop{background:#000a;backdrop-filter:blur(5px)}
-dialog article{padding:16px 0;border-bottom:1px solid #373338}dialog p{color:var(--soft);margin:10px 0}
-#back{width:100%;margin-top:18px}dialog section{margin-top:14px;font-size:19px}
 [hidden]{display:none!important}
 @media(min-width:740px){aside{grid-template-columns:repeat(2,1fr)}aside:not(:has(.card:not([hidden]) ~ .card:not([hidden]))) .card{grid-column:1/-1}.pick img{width:90px}#groups button{flex:auto}}
 @media(max-height:740px){figure{height:25dvh}header{padding:5px 0}nav{margin-bottom:4px}footer button{min-height:48px}h1{font-size:22px}}
 @media(max-width:360px){button{padding:0 9px}.counter{min-width:104px;gap:3px}.pick{font-size:13px}.card{padding-right:5px}footer button,footer strong{font-size:14px}}
 @media(max-height:620px){main{height:auto}aside{max-height:230px}}
 @media(prefers-reduced-motion:reduce){#stage img{animation:none;transition:none}}
+body{margin:0}
+#kiosk{max-width:680px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:clamp(18px,5vw,44px);background:radial-gradient(ellipse at 70% 10%,#ff783210,transparent 60%)}
+.mast{display:flex;align-items:center;justify-content:space-between}
+.mast i{font:bold italic 36px Georgia;color:var(--accent);letter-spacing:-2px}
+.mast small{letter-spacing:1.5px;font-size:10px;background:#ffffff0d;border-radius:20px;padding:9px 12px}
+#kiosk p{color:#d9cec7;line-height:1.55}
+#kiosk p:empty,#choices:empty{display:none}
+#kiosk.home h1{font-size:clamp(40px,8vh,76px);line-height:1.04;letter-spacing:-.055em;max-width:11ch}
+#kiosk.receipt h1{font-size:clamp(45px,11vw,86px);color:var(--accent)}
+.hero{position:relative;align-self:center;width:min(100%,53vh);aspect-ratio:1.25;background:radial-gradient(ellipse,#fa7f3226,transparent 69%)}
+.hero img{position:absolute;left:50%;translate:-50% 50%;filter:drop-shadow(0 5px 4px #16090088)}
+#choices,#actions{display:grid;gap:10px}
+.option{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:10px;padding:17px;border-radius:20px;background:#222124;border:1px solid #383638}
+.option div:first-child{min-width:0}
+.option b{font-size:17px}
+.option small{display:block;margin-top:5px;line-height:1.45;font-weight:400}
+.option em{font-size:28px}
+#actions{position:sticky;bottom:0;background:#111113;padding:12px 0 max(10px,env(safe-area-inset-bottom))}
+#actions button{font-size:16px;min-height:50px}
+#actions .orange{min-height:60px;font-size:18px;font-weight:800}
+#actions>small{text-align:center;font-size:12px}
+.cart #actions{position:static}
+@media(max-height:700px){#actions{position:static}}
+@media(max-width:365px){.option{padding:12px;flex-wrap:wrap}}
 </style>
-<main>
+<div id="kiosk"></div><main hidden>
 <header><div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 13C4 1 28 1 29 13ZM3 18Q7 14 12 18T22 18T29 18M3 23H29Q28 29 23 29H9Q4 29 3 23Z"/></svg>Montaí</div>
 <button id="bag">Carrinho <span>0</span></button></header>
 <h1>Monte seu lanche</h1>
@@ -53,12 +73,12 @@ dialog article{padding:16px 0;border-bottom:1px solid #373338}dialog p{color:var
 <section><small id="summary"></small><small>Preços de teste</small></section>
 <footer><button id="add">Adicionar ao carrinho <strong aria-live="polite"></strong></button></footer>
 </bottom-bar></main>
-<dialog aria-label="Carrinho"><h2>Seu carrinho</h2><div id="lines"></div><section>Total <b></b></section><button class="orange" id="back">Voltar à montagem</button></dialog>
 <script src="./packages/builder/index.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const art=id=>'./apps/kiosk/assets/'+id+'.png'
-let stack=[],expanded=false,step=0,cart=[]
+let stack=[],expanded=false,step=0
+const session=createSession()
 let historyStack=[]
 const tabs=categories.map(({label},i)=>{
  const tab=document.createElement('button')
@@ -95,7 +115,7 @@ function draw(){
  $('#undo').disabled=!historyStack.length
  $('#add').disabled=$('#clearAll').disabled=!stack.length
  $('strong').textContent=money(order.price)
- $('#bag span').textContent=cart.length
+ $('#bag span').textContent=session.s.cart.length
  tabs.forEach((tab,i)=>{
   const {items,label}=categories[i]
   const count=stack.filter(k=>items.includes(k)).length
@@ -127,32 +147,85 @@ function clearStack(){
  historyStack=[];stack=[];step=0;$('input').checked=true;draw()
  $('#groups').scrollLeft=0;$('aside').scrollTop=0
 }
-function showCart(){
- $('#lines').innerHTML=cart.length?'':'<p>Seu carrinho está vazio.</p>'
- cart.forEach((item,i)=>{
-  const line=document.createElement('article')
-  line.innerHTML='<div class="line"><b>Lanche '+(i+1)+' · '+money(item.price)+'</b><button>Remover</button></div><p>'+describe(item)+'</p>'
-  line.querySelector('button').onclick=()=>{cart.splice(i,1);showCart()}
-  $('#lines').append(line)
- })
- $('#bag span').textContent=cart.length
- $('dialog section b').textContent=money(cartTotal(cart))
- if(!$('dialog').open)$('dialog').showModal()
+function drawPage(){
+ const {page,mode,cart}=session.s
+ const kiosk=$('#kiosk')
+ const build=page==='build'
+ $('main').hidden=!build
+ kiosk.hidden=build
+ if(page==='home')clearStack()
+ if(build){
+  $('#bag span').textContent=cart.length
+  $('bottom-bar small:last-child').textContent=mode+' · Teste'
+  draw()
+  return
+ }
+ const model=session.screen()
+ kiosk.className=page
+ const hero=page==='home'?'<div class="hero">'+layout(['bottom','lettuce','beef','cheddar','bacon','tomato','top']).map(l=>'<img alt="" src="'+art(l.id)+'" style="bottom:'+l.y+'%;width:'+l.width+'%;height:'+l.height+'%">').join('')+'</div>':''
+ kiosk.innerHTML='<div class="mast"><i>Montaí</i><small>DEMONSTRAÇÃO</small></div><h1>'+model.title+'</h1>'+hero+'<p>'+model.info+'</p><div id="choices"></div><div id="actions"></div>'
+ const choices=$('#choices'),actions=$('#actions')
+ function button(parent,text,action,primary=false,label){
+  const el=document.createElement('button')
+  el.textContent=text
+  if(label)el.setAttribute('aria-label',label)
+  if(primary)el.className='orange'
+  el.onclick=()=>{
+   const y=window.scrollY
+   if(session.expired())session.reset()
+   else{session.s.updated=Date.now();action()}
+   drawPage()
+   window.scrollTo(0,page===session.s.page?y:0)
+  }
+  parent.append(el)
+  return el
+ }
+ for(const r of model.rows){
+  const line=r.run?button(choices,'',r.run):document.createElement('article')
+  if(!r.run)choices.append(line)
+  line.className='option'
+  line.innerHTML='<div><b>'+r.name+'</b><small>'+r.detail+'</small></div>'
+  if(r.run)line.insertAdjacentHTML('beforeend','<em>→</em>')
+  if(r.more){
+   const counter=document.createElement('div')
+   counter.className='counter'
+   button(counter,'−',r.less,false,'Retirar '+r.name).disabled=!r.count
+   counter.append(String(r.count))
+   button(counter,'+',r.more,true,'Adicionar '+r.name)
+   line.append(counter)
+  }
+  if(r.remove)button(line,'Remover',r.remove)
+ }
+ if(cart.length)actions.innerHTML='<section>Total do pedido <strong>'+model.amount+'</strong></section>'
+ for(const a of model.actions)button(actions,a.label,a.run,a.primary)
+ actions.insertAdjacentHTML('beforeend','<small>Preços de teste · Sem cobrança ou envio à cozinha</small>')
 }
-$('#bag').onclick=showCart
-$('#back').onclick=()=>$('dialog').close()
+function expire(){
+ if(!session.expired())return false
+ session.reset();drawPage();window.scrollTo(0,0)
+ return true
+}
+for(const type of ['pointerdown','keydown','click','wheel']){
+ document.addEventListener(type,e=>{
+  if(expire()){e.stopImmediatePropagation();e.preventDefault()}
+  else if(session.s.page!=='receipt')session.s.updated=Date.now()
+ },true)
+}
+document.addEventListener('visibilitychange',expire)
+setInterval(expire,500)
+$('#bag').onclick=()=>{session.goto('cart');drawPage()}
 $('#add').onclick=()=>{
  if(!stack.length||$('main').inert)return
  const item=quote(stack,$('input').checked)
  $('main').inert=true
  stack=item.layers;expanded=false;draw()
  setTimeout(()=>{
-  cart.push(item);clearStack();$('main').inert=false;showCart()
+  session.add(item);clearStack();$('main').inert=false;drawPage()
  },matchMedia('(prefers-reduced-motion: reduce)').matches?0:510)
 }
 $('input').onchange=draw
 $('#undo').onclick=()=>{if(historyStack.length){const [previous,checked]=historyStack.pop();stack=previous;$('input').checked=checked}draw()}
 $('#clearAll').onclick=clearStack
 $('#spread').onclick=()=>{expanded=!expanded;draw()}
-draw()
+drawPage()
 </script></html>

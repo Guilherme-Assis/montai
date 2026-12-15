@@ -81,7 +81,7 @@ const categories = [
   {label:'Molhos', items:['sauce','bbq','ranch','sour','chimichurri','green','baconese','pesto']},
   {label:'Pão de cima', items:tops}
 ]
-const builder={isTop,isBread,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}
+const builder={createSession,isTop,isBread,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}
 if(typeof module!=='undefined') module.exports=builder
 
 function quote(stack,auto=true){
@@ -95,4 +95,100 @@ function cartTotal(cart){
 }
 function describe(item){
  return layout(item.layers).slice(1).map(layer=>catalog[layer.id]).join(' · ')
+}
+
+// Simulador local do totem. A numeração dura até o app ser recarregado.
+function createSession(enabled=['Pix','Cartão','Caixa']){
+ const extras={
+  sides:[['Batata palito','150 g',999],['Batata rústica','Porção média',1099],['Onion rings','Porção média',1299,'rings'],['Nuggets','8 unidades',1599]],
+  drinks:[['Coca-Cola','310 ml',699],['Coca-Cola Zero','310 ml',699],['Guaraná Kuat','310 ml',599],['Água mineral','500 ml',450]]
+ }
+ const methods=['Pix','Cartão','Caixa'].filter(m=>enabled.includes(m))
+ const demo='Demonstração • Nenhuma cobrança real'
+ let serial=0
+ const fresh=()=>({page:'home',mode:'',cart:[],method:'',ticket:'',updated:Date.now()})
+ const s=fresh()
+ function goto(page){s.page=page;s.updated=Date.now()}
+ function reset(){Object.assign(s,fresh())}
+ function expired(now=Date.now()){
+  return s.page!=='home' && now-s.updated>=(s.page==='receipt'?20000:90000)
+ }
+ function add(item){
+  if(s.page!=='build'||!item.layers.length)return
+  s.cart.push(quote(item.layers,false));goto('sides')
+ }
+ function pay(){
+  if(s.page!=='confirm'||!methods.includes(s.method)||!s.cart.length)return
+  s.ticket=String(++serial).padStart(3,'0')
+  goto('receipt')
+ }
+ function screen(){
+  const {page,mode,cart,method}=s
+  const amount=money(cartTotal(cart))
+  const rows=[],actions=[]
+  const link=(label,target,primary=false)=>actions.push({label,run:typeof target==='function'?target:()=>goto(target),primary})
+  const option=(name,detail,run)=>rows.push({name,detail,run})
+  const head=(title,info='')=>({title,info,rows,actions,amount})
+  if(page==='home'){
+   link('Toque para começar','mode',true)
+   return head('Seu lanche, do seu jeito.','Escolha cada camada e veja seu lanche ganhar forma.')
+  }
+  if(page==='mode'){
+   for(const m of ['Comer aqui','Para levar'])option(m,m==='Comer aqui'?'Consumir no restaurante':'Retirar no balcão',()=>{s.mode=m;goto('build')})
+   link('Voltar',reset)
+   return head('Onde vai comer?')
+  }
+  if(extras[page]){
+   const side=page==='sides'
+   for(const [name,detail,price,image] of extras[page]){
+    const count=cart.filter(x=>x.name===name).length
+    rows.push({name,detail:detail+' · '+money(price),image,count,
+     more:()=>cart.push({name,detail,price}),less:()=>{
+      const i=cart.map(x=>x.name).lastIndexOf(name)
+      if(i>=0)cart.splice(i,1)
+     }})
+   }
+   link(side?'Escolher bebidas':'Revisar carrinho',side?'drinks':'cart',true)
+   link(side?'Ir direto ao carrinho':'Voltar aos acompanhamentos',side?'cart':'sides')
+   return head(side?'Acompanhamentos':'Bebidas','Opcional · Quantidades para o pedido inteiro')
+  }
+  if(page==='cart'){
+   let n=0
+   cart.forEach((item,i)=>rows.push({name:(item.name||'Lanche '+(++n))+' · '+money(item.price),
+    detail:item.name?item.detail:describe(item),remove:()=>cart.splice(i,1)}))
+   if(cart.length&&methods.length)link('Escolher pagamento','payment',true)
+   link('Voltar à montagem','build')
+   link('Acompanhamentos e bebidas','sides')
+   link('Alterar consumo','mode')
+   link('Cancelar pedido','cancel')
+   return head('Seu carrinho',cart.length?mode:'Seu carrinho está vazio.')
+  }
+  if(page==='payment'){
+   const hint={Pix:'Simular pagamento por Pix',Cartão:'Simular pagamento na maquininha',Caixa:'Pagar no balcão com a senha'}
+   for(const m of methods)option(m,hint[m],()=>{s.method=m;goto('confirm')})
+   link('Voltar ao carrinho','cart')
+   return head('Como vai pagar?',demo)
+  }
+  if(page==='confirm'){
+   const cash=method==='Caixa'
+   link(cash?'Emitir senha pendente':'Simular aprovação',pay,true)
+   if(!cash)link('Simular falha','failed')
+   link('Trocar pagamento','payment')
+   return head(method+' · '+mode,cash?'O pedido ficará pendente até a confirmação do caixa.':demo)
+  }
+  if(page==='failed'){
+   link('Tentar novamente','confirm',true)
+   link('Trocar pagamento','payment')
+   return head('Pagamento não aprovado','Falha simulada. Seus itens continuam no carrinho.')
+  }
+  if(page==='cancel'){
+   link('Continuar pedido','cart',true);link('Sim, cancelar',reset)
+   return head('Cancelar o pedido?','A montagem e o carrinho serão apagados.')
+  }
+  if(page==='receipt'){
+   link('Novo pedido',reset,true)
+   return head('Senha '+s.ticket,mode+' · '+method+' · '+(method==='Caixa'?'Pagamento pendente. Apresente a senha no caixa.':'Pagamento aprovado na simulação.')+' A tela inicial volta em 20 segundos.')
+  }
+ }
+ return {s,screen,add,goto,expired,reset}
 }
