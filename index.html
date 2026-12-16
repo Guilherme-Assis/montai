@@ -77,8 +77,41 @@ body{margin:0}
 <script>
 const $=s=>document.querySelector(s)
 const art=id=>'./apps/kiosk/assets/'+id+'.png'
-let stack=[],expanded=false,step=0
+function escapeText(value){
+ const text=document.createElement('span')
+ text.textContent=value
+ return text.innerHTML.replaceAll('"','&quot;')
+}
+function home(){
+ $('main').hidden=true
+ const kiosk=$('#kiosk')
+ kiosk.hidden=false
+ kiosk.className='home'
+ kiosk.innerHTML='<div class="mast"><i>Montaí</i><small>DEMONSTRAÇÃO</small></div><h1>Seu lanche, do seu jeito.</h1><div class="hero"></div><p>Escolha cada camada e veja seu lanche ganhar forma.</p><div id="actions"><button class="orange">Toque para começar</button><small>Preços de teste · Sem cobrança ou envio à cozinha</small></div>'
+ for(const [key,w,h,y] of [['slate',92,64,23],['bottom',63,49,32],['lettuce',70,44,36],['beef',64,51,45],['cheddar',65,42,49],['bacon',68,43,53],['tomato',62,38,57],['top',65,63,69]]){
+  const img=new Image()
+  img.src=art(key);img.alt=''
+  Object.assign(img.style,{width:w+'%',height:h+'%',bottom:y+'%'})
+  $('.hero').append(img)
+ }
+ const start=$('#actions button')
+ start.onclick=async()=>{
+  start.disabled=true;start.textContent='Carregando cardápio…'
+  try{mount(await loadMenu())}
+  catch{
+   start.disabled=false;start.textContent='Tentar novamente'
+   $('#kiosk p').textContent='Não foi possível carregar o cardápio. Confira sua conexão.'
+  }
+ }
+}
+function mount(modelData){
+ const {images,createSession,categories,catalog,prices,isTop,isBread,quote,layout,change,money}=modelData
+ const controller=new AbortController()
+ let stack=[],expanded=false,step=0
 const session=createSession()
+session.goto('mode')
+$('#groups').replaceChildren()
+$('aside').replaceChildren()
 let historyStack=[]
 const tabs=categories.map(({label},i)=>{
  const tab=document.createElement('button')
@@ -94,10 +127,10 @@ function edit(id,d){
 }
 const cards={}
 for(const id of categories.flatMap(c=>c.items)){
- const name=catalog[id]
+ const name=escapeText(catalog[id])
  const card=cards[id]=document.createElement('article')
  card.className='card'
- card.innerHTML='<button class="pick"><img alt="" src="'+art(id)+'"><span>'+name+'<em>'+money(prices[id])+'</em></span></button><div class="counter"><button aria-label="Retirar '+name+'">−</button><span></span><button class="orange" aria-label="Adicionar '+name+'">+</button></div>'
+ card.innerHTML='<button class="pick"><img alt="" src="'+art(images[id])+'"><span>'+name+'<em>'+money(prices[id])+'</em></span></button><div class="counter"><button aria-label="Retirar '+name+'">−</button><span></span><button class="orange" aria-label="Adicionar '+name+'">+</button></div>'
  const [pick,minus,plus]=card.querySelectorAll('button')
  pick.onclick=plus.onclick=()=>edit(id,1)
  minus.onclick=()=>edit(id,-1)
@@ -134,7 +167,7 @@ function draw(){
  layout(stack,expanded).forEach(({id,key,width,height,y},i)=>{
   const el=old.get(key)||new Image()
   if(!old.has(key)){
-   el.src=art(id);el.alt=catalog[id]||'Ardósia';el.dataset.key=key
+   el.src=art(images[id]||id);el.alt=catalog[id]||'Ardósia';el.dataset.key=key
    $('#stage').append(el)
   }
   old.delete(key)
@@ -153,7 +186,11 @@ function drawPage(){
  const build=page==='build'
  $('main').hidden=!build
  kiosk.hidden=build
- if(page==='home')clearStack()
+ if(page==='home'){
+  controller.abort();clearInterval(timer);clearStack()
+  $('#groups').replaceChildren();$('aside').replaceChildren()
+  home();return
+ }
  if(build){
   $('#bag span').textContent=cart.length
   $('bottom-bar small:last-child').textContent=mode+' · Teste'
@@ -162,8 +199,7 @@ function drawPage(){
  }
  const model=session.screen()
  kiosk.className=page
- const hero=page==='home'?'<div class="hero">'+layout(['bottom','lettuce','beef','cheddar','bacon','tomato','top']).map(l=>'<img alt="" src="'+art(l.id)+'" style="bottom:'+l.y+'%;width:'+l.width+'%;height:'+l.height+'%">').join('')+'</div>':''
- kiosk.innerHTML='<div class="mast"><i>Montaí</i><small>DEMONSTRAÇÃO</small></div><h1>'+model.title+'</h1>'+hero+'<p>'+model.info+'</p><div id="choices"></div><div id="actions"></div>'
+ kiosk.innerHTML='<div class="mast"><i>Montaí</i><small>DEMONSTRAÇÃO</small></div><h1>'+escapeText(model.title)+'</h1>' + '<p>'+escapeText(model.info)+'</p><div id="choices"></div><div id="actions"></div>'
  const choices=$('#choices'),actions=$('#actions')
  function button(parent,text,action,primary=false,label){
   const el=document.createElement('button')
@@ -184,7 +220,7 @@ function drawPage(){
   const line=r.run?button(choices,'',r.run):document.createElement('article')
   if(!r.run)choices.append(line)
   line.className='option'
-  line.innerHTML='<div><b>'+r.name+'</b><small>'+r.detail+'</small></div>'
+  line.innerHTML='<div><b>'+escapeText(r.name)+'</b><small>'+escapeText(r.detail)+'</small></div>'
   if(r.run)line.insertAdjacentHTML('beforeend','<em>→</em>')
   if(r.more){
    const counter=document.createElement('div')
@@ -209,10 +245,10 @@ for(const type of ['pointerdown','keydown','click','wheel']){
  document.addEventListener(type,e=>{
   if(expire()){e.stopImmediatePropagation();e.preventDefault()}
   else if(session.s.page!=='receipt')session.s.updated=Date.now()
- },true)
+ },{capture:true,signal:controller.signal})
 }
-document.addEventListener('visibilitychange',expire)
-setInterval(expire,500)
+document.addEventListener('visibilitychange',expire,{signal:controller.signal})
+const timer=setInterval(expire,500)
 $('#bag').onclick=()=>{session.goto('cart');drawPage()}
 $('#add').onclick=()=>{
  if(!stack.length||$('main').inert)return
@@ -228,4 +264,6 @@ $('#undo').onclick=()=>{if(historyStack.length){const [previous,checked]=history
 $('#clearAll').onclick=clearStack
 $('#spread').onclick=()=>{expanded=!expanded;draw()}
 drawPage()
+}
+home()
 </script></html>

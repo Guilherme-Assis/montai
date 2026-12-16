@@ -23,3 +23,9 @@ O pedido nasce pendente. A confirmação por caixa ou provedor e a integração 
 ## Verificação
 
 Execute tests/tenant_orders.sql em um banco de desenvolvimento recém-migrado, como administrador. O teste pressupõe os preços iniciais, cria fixtures transitórias e usa rollback. Não reproduza as migrações já aplicadas no projeto remoto.
+
+## Catálogo publicado
+
+A terceira migração publica o menu da Don Burgueria para demonstração. A função get_montai_menu recebe p_slug e retorna somente dados de apresentação, meios de pagamento, categorias e itens disponíveis. Para retirar o cardápio do ar, desmarque menu_published. O campo enabled continua controlando pedidos reais separadamente.
+
+O app e a web consultam o Supabase ao tocar em Começar. Cada sessão usa os mesmos preços até terminar ou expirar. Altere label, price_cents e available em catalog_items. As imagens permanecem empacotadas por chave e novas camadas precisam de suporte visual no app. tests/menu.json é uma amostra usada exclusivamente nos testes. O cliente usa a chave publicável. A autenticação do dispositivo e a gravação das vendas continuam fora do simulador.

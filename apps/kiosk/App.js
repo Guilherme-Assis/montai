@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {AppState,Easing,Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
-const {createSession,isBread,isTop,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}=require('../../packages/builder')
+const {loadMenu}=require('../../packages/builder')
 const art={
  arugula:require('./assets/arugula.png'),
  aus:require('./assets/aus.png'),
@@ -50,7 +50,7 @@ function Layer({item,w,open,index}){
   ]).start()
  },[drop])
  const size=item.width*w/100
- return <Animated.Image source={art[item.id]} resizeMode="stretch" style={{
+ return <Animated.Image source={art[item.image||item.id]} resizeMode="stretch" style={{
   position:'absolute',left:(w-size)/2,width:size,height:w*item.height/100,
   bottom:w*(item.y-item.height/2)/100,
   filter:[{dropShadow:{offsetX:0,offsetY:open?8:3,standardDeviation:open?6:3,color:index?'#210c0066':'#0009'}}],
@@ -58,9 +58,32 @@ function Layer({item,w,open,index}){
  }}/>
 }
 export default function App(){
+ const [data,update]=useState(null)
+ const [status,mark]=useState('idle')
+ const {width,height}=useWindowDimensions()
+ const w=Math.min(width-28,height*.42,660)
+ async function start(){
+  if(status==='loading')return
+  mark('loading')
+  try{update(await loadMenu());mark('idle')}catch{mark('error')}
+ }
+ if(data)return <Order data={data} finish={()=>update(null)}/>
+ return <ScrollView style={{backgroundColor:'#141316'}} contentContainerStyle={{flexGrow:1,justifyContent:'center',padding:20,gap:18}}>
+ <Text style={{...title,color:orange,fontStyle:'italic',fontSize:34}}>Montaí</Text>
+ <Text style={{...title,fontSize:36}}>Seu lanche, do seu jeito.</Text>
+ <View style={{width:w,height:w*.8,alignSelf:'center'}}>
+ {['slate','bottom','lettuce','beef','cheddar','bacon','tomato','top'].map((id,i)=>
+ <Layer key={id} index={i} w={w} item={{id,width:[92,63,70,64,65,68,62,65][i],height:[64,49,44,51,42,43,38,63][i],y:[23,32,36,45,49,53,57,69][i]}}/>)}
+ </View>
+ <Text style={{color:white}}>{status==='error'?'Não foi possível carregar o cardápio. Confira sua conexão.':'Demonstração • Sem cobrança'}</Text>
+ <Btn active text={status==='loading'?'Carregando cardápio…':status==='error'?'Tentar novamente':'Toque para começar'} disabled={status==='loading'} onPress={start}/>
+ </ScrollView>
+}
+function Order({data,finish}){
+ const {images,createSession,isBread,isTop,quote,categories,catalog,change,layout,prices,money}=data
  const [stack,set]=useState([]),[step,go]=useState(0),[open,split]=useState(false)
  const [auto,toggle]=useState(true)
- const [f]=useState(()=>createSession())
+ const [f]=useState(()=>{const session=createSession();session.goto('mode');return session})
  const [,refresh]=useState(0)
  const [busy,lock]=useState(false)
  const {width,height}=useWindowDimensions()
@@ -80,7 +103,7 @@ export default function App(){
  }
  const bar={...row,justifyContent:'space-between'}
  function renderPage(){
-  if(f.s.page==='home'){reset();lock(false)}
+  if(f.s.page==='home'){finish();return}
   refresh(v=>v+1)
  }
  function run(action){
@@ -102,14 +125,11 @@ export default function App(){
  const {page,cart}=f.s
  if(page!=='build'){
   const model=f.screen()
-  const home=page==='home'
+
   return <View onTouchStart={touch} style={{flex:1,backgroundColor:'#141316'}}>
    <ScrollView key={page} contentContainerStyle={{flexGrow:1,justifyContent:'center',padding:22,paddingVertical:52,maxWidth:740,width:'100%',alignSelf:'center',gap:16}}>
     <Text style={{color:orange,fontWeight:'900',fontStyle:'italic',fontSize:34}}>Montaí</Text>
     <Text style={{...title,fontSize:page==='receipt'?58:34}}>{model.title}</Text>
-    {home&&<View style={{width:w,height:w*.8,alignSelf:'center'}}>
-     {layout(['bottom','lettuce','beef','cheddar','bacon','tomato','top']).map((item,i)=><Layer key={item.key} item={item} w={w} index={i}/>)}
-    </View>}
     {!!model.info&&<Text style={{color:'#e1d5cd',fontSize:17}}>{model.info}</Text>}
     {model.rows.map((r,i)=>{
      const Box=r.run?Pressable:View
@@ -140,7 +160,7 @@ export default function App(){
  <ScrollView contentContainerStyle={{gap:10,paddingBottom:18}}>
  <Text style={{...title,marginTop:10}}>Monte seu lanche</Text>
  <View style={{alignSelf:'center',width:w,height:w*.8,overflow:'hidden'}}>
- {layout(stack,open&&stack.length>1).map((item,i)=><Layer key={item.key} item={item} w={w} open={open} index={i}/>)}
+ {layout(stack,open&&stack.length>1).map((item,i)=><Layer key={item.key} item={{...item,image:images[item.id]}} w={w} open={open} index={i}/>)}
  </View>
  <View style={{...row,justifyContent:'center',flexWrap:'wrap'}}>
  <Btn text={open?'Juntar':'Separar'} disabled={stack.length<2} onPress={()=>split(!open)}/>
@@ -158,7 +178,7 @@ export default function App(){
  const full=n>0&&isBread(id)
  return <View key={id} style={{...row,backgroundColor:'#211f22',padding:8,borderRadius:18,flexWrap:'wrap'}}>
  <Pressable disabled={full} onPress={()=>edit(id,1)} style={{...row,flex:1,minWidth:138}}>
- <Image source={art[id]} resizeMode="stretch" style={{width:width<370?44:68,height:50}}/>
+ <Image source={art[images[id]]} resizeMode="stretch" style={{width:width<370?44:68,height:50}}/>
  <View style={{flex:1}}><Text style={{...title,fontSize:14}}>{catalog[id]}</Text><Text style={{color:orange}}>{money(prices[id])}</Text></View>
  </Pressable>
  <Btn text="−" label={'Retirar '+catalog[id]} disabled={!n} onPress={()=>edit(id,-1)}/>

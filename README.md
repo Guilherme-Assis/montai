@@ -5,7 +5,7 @@ Abra a pasta que contém este README no VS Code. Com Docker e a extensão Dev Co
 ## Comandos na raiz
 
 - `npm test` verifica as regras do montador.
-- `npm run dev` serve o montador livre em http://127.0.0.1:4173. O index.html também abre offline mantendo as pastas do projeto.
+- `npm run dev` serve o montador livre em http://127.0.0.1:4173. O catálogo requer conexão com a internet.
 - `npm run kiosk` inicia o Metro para desenvolvimento nativo. Use um cliente de desenvolvimento compatível com Expo SDK 54. Se o dispositivo não alcançar o contêiner pela rede, rode o Metro no host após instalar as dependências no host.
 - Para verificar o empacotamento, entre em apps/kiosk e execute `npx expo export --platform all`. A pasta dist contém os bundles JS e recursos. A instalação em aparelhos exige uma compilação nativa ou cliente compatível.
 
@@ -24,6 +24,6 @@ A primeira versão não processa vendas. O ambiente não inclui emulador, creden
 
 Escolha o consumo, monte o lanche e adicione ao carrinho. Os acompanhamentos e as bebidas são opcionais e valem para o pedido inteiro. O carrinho permite remover itens, voltar à montagem, alterar o consumo e cancelar o pedido.
 
-Para testar os meios disponíveis, passe uma lista a createSession em index.html e apps/kiosk/App.js. Por padrão, Pix e cartão permitem simular aprovação ou falha. A opção Caixa emite uma senha pendente. Nenhum pedido chega à cozinha, impressora ou instituição financeira.
+Os meios disponíveis vêm de restaurants.payment_methods. Por padrão, Pix e cartão permitem simular aprovação ou falha. A opção Caixa emite uma senha pendente. Nenhum pedido chega à cozinha, impressora ou instituição financeira.
 
 Cada instância numera as senhas a partir de 001 até o aplicativo ser reiniciado ou a página recarregada. A sessão é limpa após 90 segundos sem interação ou 20 segundos na tela de senha. Para testar, adicione um lanche, simule uma falha, troque para caixa e confirme a senha pendente. Comece outro pedido e confira o carrinho vazio.

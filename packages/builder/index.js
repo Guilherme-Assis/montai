@@ -1,8 +1,25 @@
-const catalog = {
-  bottom: 'Base brioche', beef: 'Carne 130 g', cheddar: 'Cheddar',
-  bacon: 'Bacon', lettuce: 'Alface', tomato: 'Tomate',
-  onion: 'Cebola roxa', sauce: 'Molho da casa', top: 'Topo brioche'
+// Public Data API credentials. This RPC only returns explicitly published menus.
+const menuURL='https://kybyvwobohxznusyywcp.supabase.co/rest/v1/rpc/get_montai_menu'
+const publishableKey='sb_publishable_EAaq07fmHX-QywIf6uh0LA_wW1jJ9Ni'
+let serial=0
+async function loadMenu(slug='don-burgueria',request=fetch){
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),15000)
+ try{
+  const response=await request(menuURL,{method:'POST',signal:controller.signal,
+    headers:{apikey:publishableKey,'Content-Type':'application/json'},
+    body:JSON.stringify({p_slug:slug})})
+  if(!response.ok)throw Error('Falha ao buscar o cardápio')
+  return createBuilder(await response.json())
+ }finally{clearTimeout(timer)}
 }
+function createBuilder(menu){
+ if(!menu?.categories?.length)throw Error('Cardápio indisponível')
+ const catalog=Object.create(null),prices=Object.create(null),categories=[]
+ const extras={sides:[],drinks:[]}
+ const images=Object.create(null)
+ const paymentNames={pix:'Pix',card:'Cartão',cashier:'Caixa'}
+ const payments=menu.methods.map(key=>paymentNames[key]).filter(Boolean)
 const sizes = {
   slate:[92,64,0], bottom:[63,49,9], sauce:[59,39,2], lettuce:[70,44,4],
   beef:[64,51,9], cheddar:[65,42,4], bacon:[68,43,4], tomato:[62,38,4],
@@ -14,28 +31,32 @@ const bases=Object.keys(breads), tops=Object.values(breads)
 const isBase=id=>bases.includes(id)
 const isTop=id=>tops.includes(id)
 const isBread=id=>isBase(id)||isTop(id)
-const extra=[
- ['aus','Australiano',350,'bottom'],['ausTop','Topo australiano',349,'top'],
- ['parm','Manteiga com parmesão',350,'bottom'],['parmTop','Topo com parmesão',349,'top'],
- ['butter','Manteiga',250,'bottom'],['butterTop','Topo manteiga',249,'top'],
- ['sausage','Linguiça artesanal 130 g',1000,'beef'],
- ['chicken','Frango empanado',1050,[67,56,10]],
- ['veggie','Vegetariano',1200,'beef'],
- ['prato','Queijo prato',300,'cheddar'],
- ['mozzarella','Muçarela empanada 130 g',950,[64,54,9]],
- ['arugula','Rúcula',150,'lettuce'],
- ['farofa','Farofa de bacon',300,[60,60,3]],
- ['crispy','Cebola crispy',300,[61,60,4]],
- ['caramel','Cebola caramelizada',300,[61,58,4]],
- ['rings','Onion rings',450,[64,58,6]],
- ['bbq','Barbecue',300],['ranch','Ranch',350],['sour','Sour cream',400],
- ['chimichurri','Chimichurri',250],['green','Maionese verde',200],
- ['baconese','Baconese',400],['pesto','Pesto',500]
-]
-for(const [id,name,,shape] of extra){
- catalog[id]=name
- sizes[id]=Array.isArray(shape)?shape:sizes[shape]||[59,49,2]
-}
+
+ Object.assign(sizes,{
+  aus:sizes.bottom,parm:sizes.bottom,butter:sizes.bottom,
+  ausTop:sizes.top,parmTop:sizes.top,butterTop:sizes.top,
+  sausage:sizes.beef,chicken:[67,56,10],veggie:sizes.beef,
+  prato:sizes.cheddar,mozzarella:[64,54,9],arugula:sizes.lettuce,
+  farofa:[60,60,3],crispy:[61,60,4],caramel:[61,58,4],rings:[64,58,6]
+ })
+ for(const id of ['bbq','ranch','sour','chimichurri','green','baconese','pesto'])sizes[id]=[59,49,2]
+ for(const group of menu.categories){
+  const items=[]
+  for(const {code,label,detail,price,image} of group.items){
+   if(!Number.isSafeInteger(price)||price<0)throw Error('Preço inválido')
+   if(group.kind==='layer'){
+    if(!Object.hasOwn(sizes,image)||image==='slate'||!Object.hasOwn(sizes,code)||code==='slate')continue
+    catalog[code]=label
+    images[code]=image
+    prices[code]=price
+    items.push(code)
+   }else if(group.kind==='side'||group.kind==='drink'){
+    extras[group.kind==='side'?'sides':'drinks'].push([label,detail||'',price,image,code])
+   }
+  }
+  if(items.length)categories.push({label:group.label,items})
+ }
+ if(!categories.length)throw Error('Sem ingredientes disponíveis')
 function change(stack,id,delta=1) {
  if(!Object.hasOwn(catalog,id))return stack
  const i=stack.lastIndexOf(id)
@@ -45,7 +66,7 @@ function change(stack,id,delta=1) {
  const pair=isBase(id)?bases.indexOf(id):tops.indexOf(id)
  const same=isBase(id)?isBase:isTop
  const next=stack.filter(k=>!same(k)).map(k=>isBase(k)?bases[pair]:isTop(k)?tops[pair]:k)
- return [...next,id]
+ return [...next.filter(k=>Object.hasOwn(catalog,k)),id]
 }
 // A lista registra os toques. As metades do pão envolvem o recheio.
 function layout(stack,open=false) {
@@ -62,30 +83,15 @@ function layout(stack,open=false) {
     return {id,key:i+'-'+id,width:w*scale,height:h*scale,y}
   })
 }
-// Preços de demonstração em centavos por unidade.
-const prices = Object.freeze({
-  bottom:300, beef:900, cheddar:350, bacon:500, lettuce:100,
-  tomato:100, onion:150, sauce:200, top:299,
-  ...Object.fromEntries(extra.map(([id,,price])=>[id,price]))
-})
 function total(stack) {
   return stack.reduce((sum,id)=>sum+prices[id],0)
 }
 const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const money = cents => currency.format(cents/100)
-const categories = [
-  {label:'Pão', items:bases},
-  {label:'Carnes', items:['beef','sausage','chicken','veggie']},
-  {label:'Queijos', items:['cheddar','prato','mozzarella']},
-  {label:'Adicionais', items:['bacon','lettuce','tomato','onion','arugula','farofa','crispy','caramel','rings']},
-  {label:'Molhos', items:['sauce','bbq','ranch','sour','chimichurri','green','baconese','pesto']},
-  {label:'Pão de cima', items:tops}
-]
-const builder={createSession,isTop,isBread,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}
-if(typeof module!=='undefined') module.exports=builder
-
+return {images,createSession,isTop,isBread,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}
 function quote(stack,auto=true){
- const lid=stack.some(isTop)?undefined:breads[stack.find(isBase)]
+ const match=breads[stack.find(isBase)]
+ const lid=!stack.some(isTop)&&catalog[match]?match:undefined
  const addTop=auto && !!lid
  const layers=addTop?[...stack,lid]:[...stack]
  return {lid,layers,addTop,price:total(layers)}
@@ -98,14 +104,10 @@ function describe(item){
 }
 
 // Simulador local do totem. A numeração dura até o app ser recarregado.
-function createSession(enabled=['Pix','Cartão','Caixa']){
- const extras={
-  sides:[['Batata palito','150 g',999],['Batata rústica','Porção média',1099],['Onion rings','Porção média',1299,'rings'],['Nuggets','8 unidades',1599]],
-  drinks:[['Coca-Cola','310 ml',699],['Coca-Cola Zero','310 ml',699],['Guaraná Kuat','310 ml',599],['Água mineral','500 ml',450]]
- }
+function createSession(enabled=payments){
  const methods=['Pix','Cartão','Caixa'].filter(m=>enabled.includes(m))
  const demo='Demonstração • Nenhuma cobrança real'
- let serial=0
+
  const fresh=()=>({page:'home',mode:'',cart:[],method:'',ticket:'',updated:Date.now()})
  const s=fresh()
  function goto(page){s.page=page;s.updated=Date.now()}
@@ -140,11 +142,11 @@ function createSession(enabled=['Pix','Cartão','Caixa']){
   }
   if(extras[page]){
    const side=page==='sides'
-   for(const [name,detail,price,image] of extras[page]){
-    const count=cart.filter(x=>x.name===name).length
+   for(const [name,detail,price,image,code] of extras[page]){
+    const count=cart.filter(x=>x.code===code).length
     rows.push({name,detail:detail+' · '+money(price),image,count,
-     more:()=>cart.push({name,detail,price}),less:()=>{
-      const i=cart.map(x=>x.name).lastIndexOf(name)
+     more:()=>cart.push({name,detail,price,code}),less:()=>{
+      const i=cart.map(x=>x.code).lastIndexOf(code)
       if(i>=0)cart.splice(i,1)
      }})
    }
@@ -156,6 +158,7 @@ function createSession(enabled=['Pix','Cartão','Caixa']){
    let n=0
    cart.forEach((item,i)=>rows.push({name:(item.name||'Lanche '+(++n))+' · '+money(item.price),
     detail:item.name?item.detail:describe(item),remove:()=>cart.splice(i,1)}))
+   if(cart.length&&!methods.length)return Object.assign(head('Seu carrinho','Pagamento indisponível'),{actions:[{label:'Voltar à montagem',run:()=>goto('build')},{label:'Cancelar pedido',run:()=>goto('cancel')}]})
    if(cart.length&&methods.length)link('Escolher pagamento','payment',true)
    link('Voltar à montagem','build')
    link('Acompanhamentos e bebidas','sides')
@@ -192,3 +195,6 @@ function createSession(enabled=['Pix','Cartão','Caixa']){
  }
  return {s,screen,add,goto,expired,reset}
 }
+
+}
+if(typeof module!=='undefined')module.exports={createBuilder,loadMenu}

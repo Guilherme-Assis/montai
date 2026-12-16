@@ -1,6 +1,9 @@
+const {createBuilder,loadMenu}=require('./packages/builder')
+const menu=require('./tests/menu.json')
+const fixture=createBuilder(menu)
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {layout,change}=require('./packages/builder')
+const {layout,change}=fixture
 const ids=s=>layout(s).map(x=>x.id)
 test('inicia na pedra',()=>assert.deepEqual(ids([]),['slate']))
 test('repetição e ordem',()=>{
@@ -23,7 +26,7 @@ test('montagem alta permanece enquadrada',()=>{
   assert.ok(items.at(-1).y+items.at(-1).height*.3<100)
  }
 })
-const {catalog,prices,total,money}=require('./packages/builder')
+const {catalog,prices,total,money}=fixture
 test('preços em centavos para todo o catálogo',()=>{
  for(const id of Object.keys(catalog)) assert.ok(Number.isSafeInteger(prices[id])&&prices[id]>0)
  assert.equal(total([]),0)
@@ -37,12 +40,12 @@ test('total acompanha adições, remoções e pão único',()=>{
  assert.equal(total(change(doubled,'beef',-1)),2699)
 })
 test('categorias cobrem o catálogo uma vez, da base ao topo',()=>{
- const {categories}=require('./packages/builder')
+ const {categories}=fixture
  assert.deepEqual(categories.flatMap(c=>c.items).sort(),Object.keys(catalog).sort())
  assert.equal(categories[0].items.length,4)
  assert.equal(categories.at(-1).items.length,4)
 })
-const {quote,cartTotal,describe}=require('./packages/builder')
+const {quote,cartTotal,describe}=fixture
 test('fecha apenas com base, respeita opção e evita duplicidade',()=>{
  assert.equal(quote([]).price,0)
  assert.equal(quote(['beef']).price,900)
@@ -60,7 +63,7 @@ test('sacola preserva as camadas e preços de cada montagem',()=>{
  assert.equal(cartTotal([b]),2100)
 })
 test('cada base recebe o seu topo e trocar qualquer metade preserva recheios',()=>{
- const {categories}=require('./packages/builder')
+ const {categories}=fixture
  const bases=categories[0].items,tops=categories.at(-1).items
  bases.forEach((base,i)=>{
   const stack=[base,'chicken','prato']
@@ -85,7 +88,7 @@ test('todos os 33 PNGs estão registrados nas duas interfaces',()=>{
   assert.ok(layout([id]).at(-1).height>0)
  }
 })
-const {createSession}=require('./packages/builder')
+const {createSession}=fixture
 function started(){
  const f=createSession()
  f.screen().actions[0].run()
@@ -127,4 +130,28 @@ test('meios configuráveis e expiração',()=>{
  assert.deepEqual(f.screen().rows.map(r=>r.name),['Cartão'])
  assert.equal(f.expired(f.s.updated+89999),false)
  assert.ok(f.expired(f.s.updated+90000))
+})
+test('usa o preço, nome, disponibilidade e meios do catálogo remoto', async()=>{
+ const modified=structuredClone(menu)
+ const group=modified.categories.find(c=>c.code==='protein')
+ group.items[0].price=1234
+ group.items[0].label='Novo nome'
+ modified.categories.find(c=>c.code==='top').items.shift()
+ modified.methods=['cashier']
+ const m=await loadMenu('don-burgueria',async(url,opts)=>{
+  assert.equal(JSON.parse(opts.body).p_slug,'don-burgueria')
+  return {ok:true,json:async()=>modified}
+ })
+ assert.equal(m.catalog.beef,'Novo nome')
+ assert.equal(m.quote(['bottom','beef']).price,1534)
+ assert.equal(m.quote(['bottom']).addTop,false)
+ assert.equal(m.catalog.top,undefined)
+ const f=m.createSession()
+ f.goto('payment')
+ assert.deepEqual(f.screen().rows.map(r=>r.name),['Caixa'])
+ assert.equal(fixture.prices.beef,900)
+})
+test('falha de conexão ou menu não publicado não utiliza preços locais',async()=>{
+ await assert.rejects(loadMenu('x',async()=>({ok:false})))
+ await assert.rejects(loadMenu('x',async()=>({ok:true,json:async()=>null})))
 })
