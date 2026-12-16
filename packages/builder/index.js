@@ -60,6 +60,7 @@ const isBread=id=>isBase(id)||isTop(id)
   for(const {code,label,detail,price,image} of group.items){
    if(!Number.isSafeInteger(price)||price<0)throw Error('Preço inválido')
    if(group.kind==='layer'){
+    if(/^custom_[a-f0-9]{32}$/.test(code)&&Object.hasOwn(sizes,image)&&image!=='slate'&&!isBread(image))sizes[code]=sizes[image]
     if(!Object.hasOwn(sizes,image)||image==='slate'||!Object.hasOwn(sizes,code)||code==='slate')continue
     catalog[code]=label
     images[code]=image

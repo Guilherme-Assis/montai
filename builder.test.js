@@ -187,3 +187,11 @@ test('repete a mesma requisição depois de perder a resposta',async()=>{
  assert.deepEqual(calls[0],calls[1])
  assert.deepEqual(calls[0],{p_request:'uuid',p_mode:'takeaway',p_method:'cashier',p_total:2498,p_lines:[['bottom','beef','top'],['sides_1']]})
 })
+test('ingrediente cadastrado usa preço próprio e a imagem selecionada',()=>{
+ const m=structuredClone(menu),id='custom_'+'a'.repeat(32)
+ m.categories.find(c=>c.code==='protein').items.push({code:id,label:'Carne dupla',price:1245,image:'beef'})
+ const b=createBuilder(m)
+ assert.equal(b.quote([id]).price,1245)
+ assert.equal(b.images[id],'beef')
+ assert.equal(b.layout([id])[1].height,b.layout(['beef'])[1].height)
+})

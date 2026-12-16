@@ -37,3 +37,11 @@ Escolha o restaurante e o ambiente. A fila consulta até 100 pedidos abertos em 
 Caixa confirma recebimento no balcão e cancela pendências. Cozinha inicia preparo e marca como pronto. Ambos podem entregar. Gerência e proprietário podem fazer todas essas operações. Vendas reais via cartão e Pix aguardam integração com o provedor.
 
 O usuário admin corresponde ao identificador interno admin@montai.invalid, sem recuperação por e-mail. O vínculo global usa o UUID em montai_private.platform_admins, nunca o nome ou os metadados editáveis. Cada nova loja recebe o vínculo owner. Reserve essa conta para administração e use contas individuais na operação. Remover o vínculo global também remove os vínculos owner dessa conta. Execute supabase/tests/admin.sql para testar as permissões em transação com rollback.
+
+## Gestão por restaurante
+
+O login com acesso vinculado mostra as ferramentas disponíveis. A prévia local permanece limitada aos pedidos fictícios. Para criar uma filial, o administrador global escolhe uma loja de origem em Restaurantes e usa Novo restaurante. A cópia tem cardápio, preços e marca próprios, sem equipe ou pedidos herdados. Publicar o menu apenas permite a leitura por slug. Cada novo app e totem ainda precisa ser configurado para a loja correta. A versão distribuída do Montaí continua ligada à Don Burgueria.
+
+Em Cardápio, gerência e proprietário podem pesquisar, alterar preços em reais e pausar itens. Novas camadas reutilizam imagens existentes. As metades de pão têm pareamento fixo e podem ser editadas, sem criação de novos pares. As mudanças chegam ao próximo pedido. Use a versão atualizada do app para exibir novos ingredientes.
+
+Em Equipe, o proprietário autoriza o e-mail e escolhe gerência, caixa ou cozinha. Para usuários novos, a pessoa usa Criar conta, confirma o e-mail no Supabase Auth e entra. O painel não envia convites. Revogar remove apenas o vínculo local. A confirmação por e-mail deve permanecer ligada no Auth. Os testes de isolamento ficam em supabase/tests/management.sql.

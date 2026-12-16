@@ -33,6 +33,23 @@ article button{width:100%;font-size:14px}article .cancel{background:transparent;
 #sync{color:#b8dcca}#error{color:#ffad91}
 @media(max-width:1150px){#board{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){#board{grid-template-columns:1fr}section{min-height:0}nav input,nav select{width:100%}nav .push{margin:0}header{gap:8px}#login{padding:22px}}
+#tabs{border-bottom:1px solid #343335;padding-bottom:16px}
+#tabs button{border-radius:22px}
+#workspace{max-width:1000px;margin:auto}
+.record{display:flex;align-items:center;gap:16px;padding:14px 18px;background:#212124;border-radius:16px;margin:8px 0;flex-wrap:wrap;overflow-wrap:anywhere}
+.record small{display:block;margin-top:4px}.record>button:last-child:nth-child(2){margin-left:auto}
+.list h2{margin:24px 0 12px;color:#ffc09c}
+.feedback{color:#a7dcbd;margin:18px 0}
+.on{color:#91d6ad}.warning{color:#ffb29a}
+#fields{display:grid;gap:14px}
+#fields label{min-width:0}
+#fields input[type=checkbox]{width:22px;min-height:20px;vertical-align:middle;margin:0 12px;accent-color:var(--orange)}
+#fields select,#fields input[type=color]{width:100%;display:block;margin-top:6px}
+#fields input[type=color]{padding:3px 6px}
+#fields p{margin:0}#fields p:empty{display:none}
+#fields .hot{flex:1}
+#stores{max-width:100%}
+@media(max-width:600px){#tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px}#tabs button{font-size:14px;padding:8px}#workspace .row label,#workspace select{width:100%}.record{gap:10px;padding:12px}.record>div:first-child{width:100%}.record .push{margin-left:0}.record>button{margin-left:auto}#editor{padding:18px}}
 </style>
 <header><i>Montaí</i><b>Admin</b><small id="badge">Operação</small><select id="stores" aria-label="Restaurante" hidden></select><small class="push" id="who"></small><button hidden id="password">Alterar senha</button><button hidden id="exit">Sair</button></header>
 <form id="login">
@@ -40,15 +57,19 @@ article button{width:100%;font-size:14px}article .cancel{background:transparent;
 <label>Usuário ou e-mail<input id="email" required type="text" autocomplete="username"></label>
 <label>Senha<input id="pass" type="password" required autocomplete="current-password"></label>
 <p id="error" role="alert"></p><button class="hot" id="enter">Entrar</button>
+<button type="button" id="register">Criar conta</button>
 <button type="button" id="sample">Explorar com pedidos fictícios</button>
 </form>
+<dialog id="editor"><form id="fields"></form></dialog>
 <main hidden>
+<nav id="tabs" hidden><button id="queue">Pedidos</button><button id="catalog">Cardápio</button><button id="team">Equipe</button><button id="store">Restaurantes</button></nav>
+<div id="workspace" hidden></div><div id="queueView">
 <div class="row"><h1>Pedidos</h1><small class="push" id="sync"></small><button id="refresh">↻ Atualizar</button></div>
 <nav><button id="active" aria-pressed="true">Em andamento</button><button id="past" aria-pressed="false">Histórico</button>
 <select class="push" id="scope" aria-label="Ambiente"><option value="demo">Demonstração</option><option value="live">Vendas reais</option></select>
 <input type="search" id="search" aria-label="Buscar senha" placeholder="Buscar senha" inputmode="numeric"></nav>
 <p id="note" role="status"></p><div id="board"></div><div id="history"></div>
-</main>
+</div></main>
 <dialog id="confirmation"><h2 id="question"></h2><p id="detail"></p><form method="dialog" class="row"><button value="no">Voltar</button><button value="yes" class="hot">Confirmar</button></form></dialog>
 <dialog id="credentials"><form id="reset">
 <h2>Alterar senha</h2><label>Nova senha com 12 ou mais caracteres<input type="password" required minlength="12" id="newpass" autocomplete="new-password"></label>
@@ -79,7 +100,7 @@ function el(parent,tag,text,style){
 async function api(path,body,token=session?.token,method=body?'POST':'GET'){
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000)
  try{
-  const res=await fetch(base+path,{method,headers:{apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal:abort.signal})
+  const res=await fetch(base+path,{method,headers:{apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:method==="GET"?undefined:JSON.stringify(body),signal:abort.signal})
   if(!res.ok)throw Error(String(res.status))
   const text=await res.text()
   return text?JSON.parse(text):null
@@ -88,6 +109,7 @@ async function api(path,body,token=session?.token,method=body?'POST':'GET'){
 function logout(message=''){
  const token=session?.token
  $('#credentials').close();$('#stores').replaceChildren();$('#stores').hidden=$('#password').hidden=true
+ revision++;workspace.replaceChildren();$('#editor').close();term=filter=''
  session=null;version++;orders=[];reading=false;busy=false
  $('#confirmation').close('no')
  $('main').hidden=$('#exit').hidden=true;$('#login').hidden=false
@@ -110,7 +132,7 @@ $('#reset').onsubmit=async e=>{
 $('#stores').onchange=()=>{
  const m=session.stores.find(x=>x.restaurant_id===$('#stores').value)
  session.store=m.restaurant_id;session.role=m.role
- $('#who').textContent=roles[m.role];$('#search').value='';reload(true)
+ $('#who').textContent=roles[m.role];$('#search').value='';term=filter='';navigate('queue')
 }
 $('#login').onsubmit=async e=>{
  e.preventDefault()
@@ -118,12 +140,13 @@ $('#login').onsubmit=async e=>{
  try{
   const name=$('#email').value.trim()
   const auth=await api('/auth/v1/token?grant_type=password',{email:name.toLowerCase()==='admin'?'admin@montai.invalid':name,password:$('#pass').value})
-  const stores=await api('/rest/v1/memberships?select=role,restaurant_id,restaurants!inner(name)&order=restaurant_id',null,auth.access_token)
+  const platform=await rpc(null,'access',{},auth.access_token)
+  const stores=await memberships(auth.access_token)
   const m=stores[0]
   if(!m){logout('Conta sem restaurante vinculado.');return}
   for(const store of stores)el($('#stores'),'option',store.restaurants.name).value=store.restaurant_id
   $('#stores').hidden=$('#password').hidden=false
-  start({stores,token:auth.access_token,role:m.role,store:m.restaurant_id})
+  start({stores,platform,token:auth.access_token,role:m.role,store:m.restaurant_id})
  }catch(err){logout(err.message==='400'?'Confira o usuário e a senha.':'Falha ao entrar. Verifique a conexão.')}
  finally{$('#enter').disabled=$('#sample').disabled=false;$('#pass').value=''}
 }
@@ -133,7 +156,7 @@ function start(user){
  $('#who').textContent=user.preview?'Prévia local':roles[user.role]
  $('#search').value='';$('#sync').textContent='';$('#note').textContent=''
  $('#refresh').hidden=!!user.preview
- reload()
+ navigate('queue')
 }
 $('#sample').onclick=()=>{
  orders=[0,1,2,3,0,4].map((n,i)=>({
@@ -231,5 +254,206 @@ $('#scope').onchange=()=>reload(true)
 $('#active').onclick=()=>{if(!busy){historyMode=false;reload(!session.preview)}}
 $('#past').onclick=()=>{if(!busy){historyMode=true;reload(!session.preview)}}
 $('#refresh').onclick=()=>reload()
-setInterval(()=>{if(session&&!session.preview&&!document.hidden&&!document.querySelector('dialog[open]'))reload()},5000)
+setInterval(()=>{if(view==='queue'&&session&&!session.preview&&!document.hidden&&!document.querySelector('dialog[open]'))reload()},5000)
+const rpc=(p_store,p_action,p_data={},token=session?.token)=>api('/rest/v1/rpc/manage_montai_store',{p_store,p_action,p_data},token)
+const memberships=token=>api('/rest/v1/memberships?select=role,restaurant_id,restaurants!inner(name,brand,slug,accent,menu_published)&order=restaurant_id',null,token)
+let view='queue',revision=0,filter='',term='',saving=false
+const shop=()=>session.stores.find(x=>x.restaurant_id===session.store).restaurants
+const workspace=$('#workspace')
+function button(parent,text,run,hot=false){
+ const b=el(parent,'button',text,hot?'hot':'');b.type='button';b.onclick=run;return b
+}
+function field(parent,title,value='',type='text',options={}){
+ const label=el(parent,'label',title)
+ const x=el(label,type==='select'?'select':'input')
+ if(type==='select')for(const [key,name] of Object.entries(options))el(x,'option',name).value=key
+ else x.type=type
+ if(type==='checkbox')x.checked=value
+ else x.value=value??''
+ return x
+}
+function editor(title){
+ const d=$('#editor'),form=$('#fields')
+ form.replaceChildren()
+ el(form,'h2',title)
+ d.showModal()
+ return form
+}
+function submit(form,action,values,label='Salvar'){
+ const msg=el(form,'p',null,'warning'),buttons=el(form,'div',null,'row')
+ button(buttons,'Voltar',()=>$('#editor').close())
+ el(buttons,'button',label,'hot')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(saving)return
+  const data=values()
+  if(!data){msg.textContent='Confira os campos e o preço em reais.';return}
+  const current=session
+  saving=true;msg.textContent='Salvando…'
+  buttons.querySelectorAll('button').forEach(b=>b.disabled=true)
+  try{
+   const result=await rpc(current.store,action,data)
+   if(current!==session)return
+   if(action==='create'||action==='store'){
+    const list=await memberships(current.token)
+    if(current!==session)return
+    session.stores=list;session.store=result;session.role=list.find(m=>m.restaurant_id===result).role
+    $('#stores').replaceChildren()
+    for(const m of list)el($('#stores'),'option',m.restaurants.name).value=m.restaurant_id
+    $('#stores').value=result
+    filter=term=''
+   }
+   $('#editor').close()
+   await navigate(view,'Alteração salva.')
+  }catch(err){
+   if(current!==session)return
+   if(err.message==='401')return logout('Entre novamente.')
+   msg.textContent=err.message==='409'?'Esse identificador já está em uso.':'Não foi possível confirmar. Reabra a tela e confira os dados antes de repetir.'
+  }finally{saving=false;buttons.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }
+}
+$('#editor').oncancel=e=>{if(saving)e.preventDefault()}
+function storeForm(create){
+ const r=shop(),f=editor(create?'Novo restaurante':'Editar restaurante')
+ const name=field(f,'Nome do restaurante',create?'':r.name)
+ name.required=true;name.maxLength=80
+ const key=field(f,create?'Identificador único, como sabor-da-casa':'Marca no cardápio',create?'':r.brand)
+ key.required=true;key.maxLength=80
+ if(create)key.pattern='[a-z0-9]+(-[a-z0-9]+)*'
+ const color=field(f,'Cor da marca',r.accent,'color')
+ const pub=create?null:field(f,'Publicar cardápio',r.menu_published,'checkbox')
+ el(f,'p',create?'O novo restaurante receberá uma cópia independente do cardápio de '+r.name+'. O cardápio começa privado e as vendas ficam desativadas.':'Retirar o cardápio do ar impede novos pedidos no aplicativo.')
+ submit(f,create?'create':'store',()=>({label:name.value.trim(),accent:color.value,slug:key.value,brand:key.value,published:!!pub?.checked}))
+}
+function itemForm(cats,items,item){
+ const f=editor(item?'Editar item':'Novo item')
+ const choices=cats.filter(c=>item||!['base','top'].includes(c.code))
+ const category=field(f,'Categoria',item?.category||choices.find(c=>c.code===filter)?.code||choices[0].code,'select',Object.fromEntries(choices.map(c=>[c.code,c.label])))
+ category.disabled=!!item
+ const title=field(f,'Nome',item?.label),detail=field(f,'Descrição dos acompanhamentos e bebidas',item?.detail)
+ title.required=true;title.maxLength=90;detail.maxLength=180
+ const price=field(f,'Preço em reais',item?(item.price_cents/100).toFixed(2).replace('.',','):'')
+ price.inputMode='decimal';price.placeholder='12,50';price.required=true
+ const options={}
+ for(const x of items)if(x.image_key&&!['base','top'].includes(x.category)&&cats.some(c=>c.code===x.category&&c.kind==='layer'))options[x.image_key]??=x.label
+ const image=field(f,'Usar a imagem de',Object.keys(options)[0],'select',options)
+ category.onchange=()=>{
+  const layer=cats.find(c=>c.code===category.value).kind==='layer'
+  image.parentNode.hidden=!!item||!layer
+  detail.parentNode.hidden=layer
+ }
+ category.onchange()
+ const available=field(f,'Disponível para venda',item?.available??true,'checkbox')
+ submit(f,'item',()=>{
+  const amount=price.value.trim().replace(',','.')
+  if(!/^\d{1,6}([.]\d{1,2})?$/.test(amount)||Number(amount)>100000||!title.value.trim())return
+  return {code:item?.code,category:category.value,label:title.value.trim(),detail:detail.value.trim()||null,
+   price_cents:Math.round(Number(amount)*100),image_key:image.value,available:available.checked,
+   old_available:item?.available,old_price:item?.price_cents,old_label:item?.label,old_detail:item?.detail}
+ })
+}
+function staffForm(member,remove=false){
+ const f=editor(remove?'Revogar acesso':member?'Alterar perfil':'Adicionar usuário')
+ const email=field(f,'E-mail',member?.email,'email')
+ email.required=true;email.readOnly=!!member
+ const role=remove?null:field(f,'Perfil',member?.role||'cashier','select',{cashier:roles.cashier,kitchen:roles.kitchen,manager:roles.manager})
+ el(f,'p',remove?'O acesso a '+shop().name+' será removido. A conta e os vínculos com outras lojas serão mantidos.':'Contas verificadas recebem acesso imediato. Quem ainda não tem conta deve usar “Criar conta” na tela de entrada e confirmar o e-mail. Nenhum convite é enviado.')
+ submit(f,remove?'remove':'grant',()=>({email:email.value.trim(),role:role?.value}),remove?'Revogar acesso':'Salvar acesso')
+}
+function catalog(cats,items){
+ const row=el(workspace,'div',null,'row')
+ const search=field(row,'Filtrar por nome',term,'search')
+ const cat=field(row,'Categoria',filter,'select',{'':'Todas',...Object.fromEntries(cats.map(c=>[c.code,c.label]))})
+ const list=el(workspace,'div',null,'list')
+ function show(){
+  term=search.value;filter=cat.value;list.replaceChildren()
+  for(const c of cats){
+   if(filter&&c.code!==filter)continue
+   const group=items.filter(x=>x.category===c.code&&x.label.toLowerCase().includes(term.trim().toLowerCase()))
+   if(!group.length)continue
+   el(list,'h2',c.label+' · '+group.length)
+   for(const x of group){
+    const line=el(list,'div',null,'record')
+    const name=el(line,'div')
+    el(name,'b',x.label);el(name,'small',x.available?'Disponível':'Indisponível',x.available?'on':'warning')
+    el(line,'b',money(x.price_cents),'push')
+    button(line,'Editar',()=>itemForm(cats,items,x))
+   }
+  }
+  if(!list.children.length)el(list,'p','Nenhum item encontrado.')
+ }
+ search.oninput=cat.onchange=show;show()
+}
+async function navigate(next,message=''){
+ if(!session||busy)return
+ const id=++revision
+ version++;reading=false;view=next
+ const owner=session.role==='owner',manage=owner||session.role==='manager'
+ $('#tabs').hidden=session.preview||!manage
+ $('#team').hidden=$('#store').hidden=!owner
+ $('#queueView').hidden=next!=='queue';workspace.hidden=next==='queue'
+ for(const b of $('#tabs').children)b.setAttribute('aria-pressed',b.id===next)
+ workspace.replaceChildren()
+ if(next==='queue')return reload(!session.preview)
+ const head=el(workspace,'div',null,'row')
+ el(head,'h1',$('#'+next).textContent)
+ el(head,'small',shop().name,'push')
+ const status=el(workspace,'p',message||'Carregando…','feedback')
+ try{
+  if(next==='catalog'){
+   const [cats,items]=await Promise.all(['categories','catalog_items'].map(t=>api('/rest/v1/'+t+'?restaurant_id=eq.'+session.store+'&order=position.asc')))
+   if(id!==revision)return
+   button(head,'+ Novo item',()=>itemForm(cats,items),true)
+   catalog(cats,items)
+  }else if(next==='team'){
+   const members=await rpc(session.store,'team')
+   if(id!==revision)return
+   button(head,'+ Adicionar usuário',()=>staffForm(),true)
+   for(const m of members){
+    const line=el(workspace,'div',null,'record')
+    const name=el(line,'div')
+    el(name,'b',m.email==='admin@montai.invalid'?'admin':m.email)
+    el(name,'small',roles[m.role]+(m.pending?' · Aguardando cadastro ou confirmação':' · Ativo'))
+    if(!m.protected){
+     const actions=el(line,'div',null,'row push')
+     button(actions,'Alterar perfil',()=>staffForm(m))
+     button(actions,'Revogar',()=>staffForm(m,true))
+    }
+   }
+  }else{
+   if(session.platform)button(head,'+ Novo restaurante',()=>storeForm(true),true)
+   for(const m of session.stores){
+    const r=m.restaurants,line=el(workspace,'div',null,'record')
+    const name=el(line,'div')
+    name.style.borderLeft='5px solid '+r.accent;name.style.paddingLeft='12px'
+    el(name,'b',r.name);el(name,'small',r.slug+' · '+(r.menu_published?'Publicado':'Privado'))
+    if(m.restaurant_id===session.store)button(line,'Editar',()=>storeForm(false))
+    else button(line,'Selecionar',()=>{$('#stores').value=m.restaurant_id;$('#stores').onchange()})
+   }
+  }
+  status.textContent=message
+ }catch(err){
+  if(id!==revision)return
+  if(err.message==='401')return logout('Entre novamente.')
+  status.textContent='Falha ao carregar. Confira seu acesso e tente novamente.'
+ }
+}
+for(const b of $('#tabs').children)b.onclick=()=>navigate(b.id)
+$('#register').onclick=()=>{
+ const f=editor('Criar conta')
+ const email=field(f,'E-mail autorizado pelo responsável','','email'),password=field(f,'Senha de pelo menos 12 caracteres','','password')
+ email.required=password.required=true;password.minLength=12;password.autocomplete='new-password'
+ const status=el(f,'p','A loja precisa autorizar seu e-mail antes do primeiro acesso.')
+ const btn=el(f,'button','Criar conta','hot')
+ button(f,'Voltar',()=>$('#editor').close())
+ f.onsubmit=async e=>{
+  e.preventDefault();btn.disabled=true
+  try{
+   await api('/auth/v1/signup',{email:email.value.trim(),password:password.value})
+   status.textContent='Confira seu e-mail para confirmar a conta. Depois, volte e entre no painel.'
+  }catch{status.textContent='Não foi possível cadastrar. Confira os dados ou tente mais tarde.';btn.disabled=false}
+  password.value=''
+ }
+}
+$('#editor').onclose=()=>$('#fields').replaceChildren()
 </script></html>
