@@ -89,6 +89,30 @@ const money=v=>(v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 const ticket=o=>'#'+String(o.ticket).padStart(3,'0')
 const stage=o=>o.demo_stage||o.status
 const when=o=>new Date(o.created_at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+const adminPaths={"login":"","queue":"pedidos","past":"historico","catalog":"cardapio","team":"equipe","store":"restaurantes","register":"cadastro","password":"senha"}
+const hosted=/^https?:$/.test(location.protocol)
+const adminRoot=location.pathname.replace(/\/admin(?:\.html|\/.*)?$/,'/admin/')
+function requested(){
+ const part=location.pathname.slice(adminRoot.length).replace(/\/?index\.html$/,'').replace(/\/$/,'')
+ return Object.keys(adminPaths).find(k=>adminPaths[k]===part)||'login'
+}
+function urlFor(key,replace=false){
+ if(!hosted)return
+ const path=adminRoot+(adminPaths[key]?adminPaths[key]+'/':'')
+ if(location.pathname!==path)history[replace?'replaceState':'pushState'](null,'',path)
+}
+function openRoute(){
+ const key=requested()
+ if(!session){
+  if(key==='register'&&!$('#editor').open)$('#register').click()
+  return
+ }
+ const allowed=session.preview||session.role!=='owner'?
+  session.role==='manager'&&!session.preview?['catalog']:[]:['catalog','team','store']
+ historyMode=key==='past'
+ navigate(allowed.includes(key)?key:'queue','',true)
+ if(key==='password'&&!session.preview)$('#password').click()
+}
 let session,orders=[],historyMode=false,busy=false,reading=false,version=0
 function el(parent,tag,text,style){
  const node=document.createElement(tag)
@@ -107,6 +131,7 @@ async function api(path,body,token=session?.token,method=body?'POST':'GET'){
  }finally{clearTimeout(timer)}
 }
 function logout(message=''){
+ if(session)urlFor('login',true)
  const token=session?.token
  $('#credentials').close();$('#stores').replaceChildren();$('#stores').hidden=$('#password').hidden=true
  revision++;workspace.replaceChildren();$('#editor').close();term=filter=''
@@ -118,8 +143,8 @@ function logout(message=''){
  if(token)api('/auth/v1/logout?scope=local',{},token).catch(()=>{})
 }
 $('#exit').onclick=()=>logout()
-$('#password').onclick=()=>{$('#feedback').textContent='';$('#credentials').showModal()}
-$('#credentials').onclose=()=>$('#reset').reset()
+$('#password').onclick=()=>{urlFor('password');$('#feedback').textContent='';$('#credentials').showModal()}
+$('#credentials').onclose=()=>{$('#reset').reset();if(session&&requested()==='password')urlFor(view==='queue'&&historyMode?'past':view,true)}
 $('#back').onclick=()=>$('#credentials').close()
 $('#reset').onsubmit=async e=>{
  e.preventDefault()
@@ -156,7 +181,7 @@ function start(user){
  $('#who').textContent=user.preview?'Prévia local':roles[user.role]
  $('#search').value='';$('#sync').textContent='';$('#note').textContent=''
  $('#refresh').hidden=!!user.preview
- navigate('queue')
+ openRoute()
 }
 $('#sample').onclick=()=>{
  orders=[0,1,2,3,0,4].map((n,i)=>({
@@ -251,8 +276,8 @@ function render(){
 }
 $('#search').oninput=render
 $('#scope').onchange=()=>reload(true)
-$('#active').onclick=()=>{if(!busy){historyMode=false;reload(!session.preview)}}
-$('#past').onclick=()=>{if(!busy){historyMode=true;reload(!session.preview)}}
+$('#active').onclick=()=>{if(!busy){historyMode=false;urlFor('queue');reload(!session.preview)}}
+$('#past').onclick=()=>{if(!busy){historyMode=true;urlFor('past');reload(!session.preview)}}
 $('#refresh').onclick=()=>reload()
 setInterval(()=>{if(view==='queue'&&session&&!session.preview&&!document.hidden&&!document.querySelector('dialog[open]'))reload()},5000)
 const rpc=(p_store,p_action,p_data={},token=session?.token)=>api('/rest/v1/rpc/manage_montai_store',{p_store,p_action,p_data},token)
@@ -384,8 +409,9 @@ function catalog(cats,items){
  }
  search.oninput=cat.onchange=show;show()
 }
-async function navigate(next,message=''){
+async function navigate(next,message='',replace=false){
  if(!session||busy)return
+ urlFor(next==='queue'&&historyMode?'past':next,replace)
  const id=++revision
  version++;reading=false;view=next
  const owner=session.role==='owner',manage=owner||session.role==='manager'
@@ -440,6 +466,7 @@ async function navigate(next,message=''){
 }
 for(const b of $('#tabs').children)b.onclick=()=>navigate(b.id)
 $('#register').onclick=()=>{
+ urlFor('register')
  const f=editor('Criar conta')
  const email=field(f,'E-mail autorizado pelo responsável','','email'),password=field(f,'Senha de pelo menos 12 caracteres','','password')
  email.required=password.required=true;password.minLength=12;password.autocomplete='new-password'
@@ -455,5 +482,14 @@ $('#register').onclick=()=>{
   password.value=''
  }
 }
-$('#editor').onclose=()=>$('#fields').replaceChildren()
+$('#editor').onclose=()=>{
+ $('#fields').replaceChildren()
+ if(!session&&requested()==='register')urlFor('login',true)
+}
+addEventListener('popstate',()=>{
+ if(saving||busy){urlFor(view==='queue'&&historyMode?'past':view,true);return}
+ for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close('no')
+ openRoute()
+})
+if(hosted)openRoute()
 </script></html>

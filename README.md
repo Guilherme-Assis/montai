@@ -45,3 +45,14 @@ O login com acesso vinculado mostra as ferramentas disponíveis. A prévia local
 Em Cardápio, gerência e proprietário podem pesquisar, alterar preços em reais e pausar itens. Novas camadas reutilizam imagens existentes. As metades de pão têm pareamento fixo e podem ser editadas, sem criação de novos pares. As mudanças chegam ao próximo pedido. Use a versão atualizada do app para exibir novos ingredientes.
 
 Em Equipe, o proprietário autoriza o e-mail e escolhe gerência, caixa ou cozinha. Para usuários novos, a pessoa usa Criar conta, confirma o e-mail no Supabase Auth e entra. O painel não envia convites. Revogar remove apenas o vínculo local. A confirmação por e-mail deve permanecer ligada no Auth. Os testes de isolamento ficam em supabase/tests/management.sql.
+
+## Rotas web
+
+Use npm run dev na raiz. O servidor aceita a raiz e o prefixo /montai/ usado no GitHub Pages. Os links antigos /admin.html e /index.html continuam válidos.
+
+- /, /app/ e /totem/ abrem o início do pedido.
+- /consumo/, /montar/, /acompanhamentos/, /bebidas/, /carrinho/, /pagamento/, /confirmacao/ e /senha/ acompanham a sessão. As telas de envio, cancelamento e erro também têm URLs próprias. Ao abrir uma etapa sem sessão, o totem volta ao início. Nenhum pedido é recriado pela URL.
+- /admin/ abre o login e /admin/cadastro/ abre o cadastro.
+- /admin/pedidos/, /admin/historico/, /admin/cardapio/, /admin/equipe/, /admin/restaurantes/ e /admin/senha/ exigem login. Após autenticação, o painel abre a área solicitada se o perfil permitir.
+
+Para publicar, rode npm test e npm run build:pages. Publique somente o conteúdo de dist/pages na raiz da branch gh-pages. No GitHub Pages, selecione Deploy from a branch, gh-pages e / (root). Ao alterar o app, gere e publique a pasta de novo. O servidor local e a publicação usam o mesmo mapa de páginas e recursos em routes.mjs.

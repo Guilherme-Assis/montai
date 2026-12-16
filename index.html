@@ -89,6 +89,24 @@ body{margin:0}
 <section><small id="summary"></small><small>Preços de teste</small></section>
 <footer><button id="add">Adicionar ao carrinho <strong aria-live="polite"></strong></button></footer>
 </bottom-bar></main>
+<script>
+const kioskPaths={"home":"","mode":"consumo","build":"montar","sides":"acompanhamentos","drinks":"bebidas","cart":"carrinho","payment":"pagamento","confirm":"confirmacao","cancel":"cancelar","receipt":"senha","failed":"falha","retry":"tentar-novamente","sending":"enviando","limit":"limite","rejected":"recusado"}
+const initialPath=location.pathname.replace(/\/index\.html$/,'/')
+const segment=initialPath.split('/').filter(Boolean).at(-1)
+const kioskBase=['totem','app',...Object.values(kioskPaths)].includes(segment)
+ ?initialPath.replace(/[^/]+\/?$/,''):initialPath.endsWith('/')?initialPath:initialPath+'/'
+if(/^https?:$/.test(location.protocol)){
+ const base=document.createElement('base')
+ base.href=location.origin+kioskBase
+ document.head.append(base)
+}
+function kioskRoute(page){
+ if(!/^https?:$/.test(location.protocol))return
+ const part=kioskPaths[page]
+ const path=kioskBase+(part?part+'/':'')
+ if(location.pathname!==path)history.replaceState(null,'',path)
+}
+</script>
 <script src="./packages/builder/index.js"></script>
 <script>
 const $=s=>document.querySelector(s)
@@ -198,6 +216,7 @@ function clearStack(){
 }
 function drawPage(){
  const {page,mode,cart}=session.s
+ kioskRoute(page)
  const kiosk=$('#kiosk')
  const build=page==='build'
  $('main').hidden=!build
@@ -298,4 +317,8 @@ $('#spread').onclick=()=>{expanded=!expanded;draw()}
 drawPage()
 }
 home()
+if(segment&&Object.values(kioskPaths).includes(segment)){
+ kioskRoute('home')
+ $('#kiosk p').textContent='Comece um novo pedido para continuar.'
+}
 </script></html>

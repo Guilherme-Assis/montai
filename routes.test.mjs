@@ -1,0 +1,22 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {files} from './routes.mjs'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+test('telas do painel e do pedido possuem páginas estáticas',()=>{
+ for(const path of ['','pedidos/','historico/','cardapio/','equipe/','restaurantes/','senha/','cadastro/'])
+  assert.equal(files.get('admin/'+path+'index.html'),'admin.html')
+ for(const path of ['','totem/','montar/','carrinho/','pagamento/','senha/'])
+  assert.equal(files.get(path+'index.html'),'index.html')
+ for(const source of new Set(files.values()))assert.ok(readFileSync(new URL(source,import.meta.url)).length>0)
+})
+test('recursos e URLs do totem preservam o prefixo da publicação',()=>{
+ const js=readFileSync(new URL('index.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0]
+ for(const pathname of ['/montai/','/montai/index.html','/montai/totem/','/montai/carrinho','/montai/app/index.html']){
+  const base={}
+  let url
+  vm.runInNewContext(js+"\nkioskRoute('cart')",{location:{pathname,protocol:'https:',origin:'https://example.org'},document:{createElement:()=>base,head:{append(){}}},history:{replaceState(a,b,path){url=path}}})
+  assert.equal(base.href,'https://example.org/montai/')
+  assert.equal(url,'/montai/carrinho/')
+ }
+})
