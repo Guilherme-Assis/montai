@@ -56,7 +56,23 @@ body{margin:0}
 #actions button{font-size:16px;min-height:50px}
 #actions .orange{min-height:60px;font-size:18px;font-weight:800}
 #actions>small{text-align:center;font-size:12px}
-.cart #actions{position:static}
+#kiosk.cart{gap:12px;justify-content:flex-start}
+.cart #choices{margin-top:6px}
+.cart .option{display:grid;grid-template-columns:clamp(64px,21vw,104px) 1fr;gap:8px 12px;padding:12px;background:linear-gradient(120deg,#292528,#1c1b1e)}
+.mini{display:grid;place-items:center;position:relative;font-size:34px;aspect-ratio:1;border-radius:18px;background:radial-gradient(#61371d66,#100f12)}
+.mini img{position:absolute;left:50%;translate:-50% 50%;filter:drop-shadow(0 2px 2px #12090188)}
+.cart .option strong{color:#ffa974;font-size:17px;white-space:nowrap}
+.cart .option section{flex-wrap:wrap}
+.cart .counter{justify-self:end;background:#131215;border-radius:30px;font-weight:700}
+.cart .counter button:first-child{background:transparent}
+.remove{font-size:13px;color:#e2c4b3;padding:0;background:none}
+#changes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#changes button{font-size:13px;border-radius:14px;padding:4px}
+#changes button:last-child{background:transparent;color:#d2b6aa}
+.cart #actions{margin-top:auto;border-top:1px dashed #51463e}
+.cart #actions strong{font-size:24px}
+.cart #actions .orange{border-radius:18px}
+.cart #actions .orange:after{content:'  →'}
 @media(max-height:700px){#actions{position:static}}
 @media(max-width:365px){.option{padding:12px;flex-wrap:wrap}}
 </style>
@@ -147,7 +163,7 @@ function draw(){
  $('#spread').textContent=expanded?'Juntar':'Separar'
  $('#undo').disabled=!historyStack.length
  $('#add').disabled=$('#clearAll').disabled=!stack.length
- $('strong').textContent=money(order.price)
+ $('footer strong').textContent=money(order.price)
  $('#bag span').textContent=session.s.cart.length
  tabs.forEach((tab,i)=>{
   const {items,label}=categories[i]
@@ -209,7 +225,7 @@ function drawPage(){
   el.onclick=()=>{
    const y=window.scrollY
    if(session.expired())session.reset()
-   else{session.s.updated=Date.now();action()}
+   else{session.s.updated=Date.now();action()?.then?.(drawPage)}
    drawPage()
    window.scrollTo(0,page===session.s.page?y:0)
   }
@@ -221,6 +237,20 @@ function drawPage(){
   if(!r.run)choices.append(line)
   line.className='option'
   line.innerHTML='<div><b>'+escapeText(r.name)+'</b><small>'+escapeText(r.detail)+'</small></div>'
+  if(r.remove){
+   const mini=document.createElement('div')
+   mini.className='mini';mini.setAttribute('aria-hidden','true')
+   if(r.layers)for(const {id,width,height,y} of layout(r.layers)){
+    const img=new Image()
+    img.src=art(images[id]||id)
+    Object.assign(img.style,{width:width+'%',height:height+'%',bottom:y+'%'})
+    mini.append(img)
+   }else mini.textContent=r.icon
+   line.prepend(mini)
+   const title=line.querySelector('b')
+   title.outerHTML='<section>'+title.outerHTML+'<strong>'+r.subtotal+'</strong></section>'
+   button(line,'Remover',r.remove,false,'Remover '+r.name).className='remove'
+  }
   if(r.run)line.insertAdjacentHTML('beforeend','<em>→</em>')
   if(r.more){
    const counter=document.createElement('div')
@@ -230,10 +260,12 @@ function drawPage(){
    button(counter,'+',r.more,true,'Adicionar '+r.name)
    line.append(counter)
   }
-  if(r.remove)button(line,'Remover',r.remove)
+
  }
  if(cart.length)actions.innerHTML='<section>Total do pedido <strong>'+model.amount+'</strong></section>'
- for(const a of model.actions)button(actions,a.label,a.run,a.primary)
+ const changes=document.createElement('div')
+ if(page==='cart'){changes.id='changes';actions.before(changes)}
+ for(const a of model.actions)button(page==='cart'&&!a.primary?changes:actions,a.label,a.run,a.primary)
  actions.insertAdjacentHTML('beforeend','<small>Preços de teste · Sem cobrança ou envio à cozinha</small>')
 }
 function expire(){

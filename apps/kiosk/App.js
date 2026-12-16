@@ -108,7 +108,7 @@ function Order({data,finish}){
  }
  function run(action){
   if(f.expired())f.reset()
-  else {f.s.updated=Date.now();action()}
+  else {f.s.updated=Date.now();action()?.then?.(renderPage)}
   renderPage()
  }
  function touch(){
@@ -134,20 +134,25 @@ function Order({data,finish}){
     {model.rows.map((r,i)=>{
      const Box=r.run?Pressable:View
      return <Box key={i} onPress={r.run?()=>run(r.run):undefined} style={{...bar,backgroundColor:panel,borderRadius:20,padding:14,flexWrap:'wrap'}}>
+      {r.remove&&<View style={{width:76,height:76,borderRadius:16,backgroundColor:'#171518',alignItems:'center',justifyContent:'center'}}>
+       {r.layers?layout(r.layers).map((item,index)=><Layer key={item.key} item={{...item,image:images[item.id]}} w={76} open={false} index={index}/>):<Text style={{fontSize:34}}>{r.icon}</Text>}
+      </View>}
       <View style={{flex:1,minWidth:140,gap:6}}>
+       {r.remove&&<Text style={{color:orange,fontSize:18,fontWeight:'800'}}>{r.subtotal}</Text>}
        <Text style={{...title,fontSize:17}}>{r.name}</Text>
        <Text style={{color:'#edc6ac'}}>{r.detail}</Text>
       </View>
       {r.run&&<Text style={{...title,color:orange}}>→</Text>}
-      {r.more&&<View style={row}>
+      {r.remove&&<Btn text="Remover" label={'Remover '+r.name} onPress={()=>run(r.remove)}/>}
+      {r.more&&<View style={{...row,marginLeft:'auto',backgroundColor:'#171518',borderRadius:22}}>
        <Btn label={'Retirar '+r.name} text="−" disabled={!r.count} onPress={()=>run(r.less)}/>
        <Text style={title}>{r.count}</Text>
        <Btn label={'Adicionar '+r.name} active text="+" onPress={()=>run(r.more)}/>
       </View>}
-      {r.remove&&<Btn text="Remover" onPress={()=>run(r.remove)}/>}
+
      </Box>
     })}
-    {!!cart.length&&<Text style={title}>Total · {model.amount}</Text>}
+    {!!cart.length&&<Text style={{...title,color:orange,borderTopWidth:1,borderColor:'#493e36',paddingTop:16}}>Total · {model.amount}</Text>}
     {model.actions.map(a=><Btn key={a.label} text={a.label} active={a.primary} onPress={()=>run(a.run)}/>)}
     <Text style={{color:'#c5b7ac'}}>Demonstração • Preços de teste • Sem cobrança</Text>
    </ScrollView>

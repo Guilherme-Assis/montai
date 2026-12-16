@@ -1,7 +1,22 @@
 // Public Data API credentials. This RPC only returns explicitly published menus.
 const menuURL='https://kybyvwobohxznusyywcp.supabase.co/rest/v1/rpc/get_montai_menu'
 const publishableKey='sb_publishable_EAaq07fmHX-QywIf6uh0LA_wW1jJ9Ni'
-let serial=0
+async function submit(payload){
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),15000)
+ try{
+  const res=await fetch(menuURL.replace('get_montai_menu','submit_montai_demo'),{
+   method:'POST',signal:controller.signal,headers:{apikey:publishableKey,'Content-Type':'application/json'},
+   body:JSON.stringify(payload)})
+  if(!res.ok){
+   if(res.status===400)return null
+   throw Error('Falha de conexão')
+  }
+  const result=await res.json()
+  if(!Number.isSafeInteger(result.ticket)||result.total!==payload.p_total)throw Error('Resposta inválida')
+  return result
+ }finally{clearTimeout(timer)}
+}
 async function loadMenu(slug='don-burgueria',request=fetch){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),15000)
@@ -13,7 +28,7 @@ async function loadMenu(slug='don-burgueria',request=fetch){
   return createBuilder(await response.json())
  }finally{clearTimeout(timer)}
 }
-function createBuilder(menu){
+function createBuilder(menu,send=submit){
  if(!menu?.categories?.length)throw Error('Cardápio indisponível')
  const catalog=Object.create(null),prices=Object.create(null),categories=[]
  const extras={sides:[],drinks:[]}
@@ -103,7 +118,7 @@ function describe(item){
  return layout(item.layers).slice(1).map(layer=>catalog[layer.id]).join(' · ')
 }
 
-// Simulador local do totem. A numeração dura até o app ser recarregado.
+
 function createSession(enabled=payments){
  const methods=['Pix','Cartão','Caixa'].filter(m=>enabled.includes(m))
  const demo='Demonstração • Nenhuma cobrança real'
@@ -113,16 +128,24 @@ function createSession(enabled=payments){
  function goto(page){s.page=page;s.updated=Date.now()}
  function reset(){Object.assign(s,fresh())}
  function expired(now=Date.now()){
-  return s.page!=='home' && now-s.updated>=(s.page==='receipt'?20000:90000)
+  return s.page!=='home' && s.page!=='sending' && now-s.updated>=(s.page==='receipt'?20000:90000)
  }
  function add(item){
   if(s.page!=='build'||!item.layers.length)return
   s.cart.push(quote(item.layers,false));goto('sides')
  }
- function pay(){
-  if(s.page!=='confirm'||!methods.includes(s.method)||!s.cart.length)return
-  s.ticket=String(++serial).padStart(3,'0')
-  goto('receipt')
+ async function pay(){
+  if(!['confirm','retry'].includes(s.page)||!methods.includes(s.method)||!s.cart.length)return
+  if(s.cart.length>40||s.cart.some(x=>x.layers?.length>64)){goto('limit');return}
+  goto('sending')
+  try{
+   const result=await send({p_request:menu.request_id,p_mode:s.mode==='Comer aqui'?'here':'takeaway',
+    p_method:Object.keys(paymentNames).find(k=>paymentNames[k]===s.method),
+    p_lines:s.cart.map(x=>x.layers||[x.code]),p_total:cartTotal(s.cart)})
+   if(!result){goto('rejected');return}
+   s.ticket=String(result.ticket).padStart(3,'0')
+   goto('receipt')
+  }catch{goto('retry')}
  }
  function screen(){
   const {page,mode,cart,method}=s
@@ -145,7 +168,7 @@ function createSession(enabled=payments){
    for(const [name,detail,price,image,code] of extras[page]){
     const count=cart.filter(x=>x.code===code).length
     rows.push({name,detail:detail+' · '+money(price),image,count,
-     more:()=>cart.push({name,detail,price,code}),less:()=>{
+     more:()=>cart.push({name,detail,price,code,side}),less:()=>{
       const i=cart.map(x=>x.code).lastIndexOf(code)
       if(i>=0)cart.splice(i,1)
      }})
@@ -156,15 +179,27 @@ function createSession(enabled=payments){
   }
   if(page==='cart'){
    let n=0
-   cart.forEach((item,i)=>rows.push({name:(item.name||'Lanche '+(++n))+' · '+money(item.price),
-    detail:item.name?item.detail:describe(item),remove:()=>cart.splice(i,1)}))
+   const groups=new Map()
+   const key=x=>JSON.stringify(x.layers||x.code)
+   for(const item of cart){
+    const k=key(item)
+    if(!groups.has(k))groups.set(k,[])
+    groups.get(k).push(item)
+   }
+   for(const [k,items] of groups){
+    const item=items[0],count=items.length
+    rows.push({name:item.name||'Lanche '+(++n),layers:item.layers,icon:item.side?'🍟':'🥤',
+     detail:item.name?item.detail:describe(item),subtotal:money(item.price*count),count,
+     more:()=>cart.push(item),less:()=>cart.splice(cart.indexOf(item),1),
+     remove:()=>{for(let i=cart.length-1;i>=0;i--)if(key(cart[i])===k)cart.splice(i,1)}})
+   }
    if(cart.length&&!methods.length)return Object.assign(head('Seu carrinho','Pagamento indisponível'),{actions:[{label:'Voltar à montagem',run:()=>goto('build')},{label:'Cancelar pedido',run:()=>goto('cancel')}]})
    if(cart.length&&methods.length)link('Escolher pagamento','payment',true)
    link('Voltar à montagem','build')
    link('Acompanhamentos e bebidas','sides')
    link('Alterar consumo','mode')
    link('Cancelar pedido','cancel')
-   return head('Seu carrinho',cart.length?mode:'Seu carrinho está vazio.')
+   return head('Seu carrinho',cart.length?mode+'  •  '+cart.length+(cart.length===1?' item':' itens'):'Seu carrinho está vazio.')
   }
   if(page==='payment'){
    const hint={Pix:'Simular pagamento por Pix',Cartão:'Simular pagamento na maquininha',Caixa:'Pagar no balcão com a senha'}
@@ -179,6 +214,17 @@ function createSession(enabled=payments){
    link('Trocar pagamento','payment')
    return head(method+' · '+mode,cash?'O pedido ficará pendente até a confirmação do caixa.':demo)
   }
+  if(page==='sending')return head('Salvando pedido…','Aguarde a confirmação da sua senha.')
+  if(page==='retry'){
+   link('Tentar novamente',pay,true)
+   link('Encerrar sessão',reset)
+   return head('Sem confirmação','Tente de novo para recuperar a senha sem duplicar seu pedido.')
+  }
+  if(page==='limit'||page==='rejected'){
+   link('Revisar carrinho','cart',true)
+   link('Recomeçar',reset)
+   return head('Pedido não registrado',page==='limit'?'Máximo de 40 itens e 64 camadas por lanche.':'Confira os itens ou recomece para atualizar o cardápio. Se o problema persistir, aguarde um minuto.')
+  }
   if(page==='failed'){
    link('Tentar novamente','confirm',true)
    link('Trocar pagamento','payment')
@@ -190,7 +236,7 @@ function createSession(enabled=payments){
   }
   if(page==='receipt'){
    link('Novo pedido',reset,true)
-   return head('Senha '+s.ticket,mode+' · '+method+' · '+(method==='Caixa'?'Pagamento pendente. Apresente a senha no caixa.':'Pagamento aprovado na simulação.')+' A tela inicial volta em 20 segundos.')
+   return head('Senha '+s.ticket,mode+' · '+method+' · '+(method==='Caixa'?'Pedido de teste salvo com pagamento pendente.':'Simulação aprovada. Pedido de teste salvo com pagamento pendente.')+' A tela inicial volta em 20 segundos.')
   }
  }
  return {s,screen,add,goto,expired,reset}

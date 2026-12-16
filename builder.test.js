@@ -1,6 +1,7 @@
 const {createBuilder,loadMenu}=require('./packages/builder')
 const menu=require('./tests/menu.json')
-const fixture=createBuilder(menu)
+let ticket=0
+const fixture=createBuilder(menu,async()=>({ticket:++ticket}))
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {layout,change}=fixture
@@ -108,19 +109,19 @@ test('extras, revisão e remoção recalculam o total',()=>{
  f.screen().rows[1].remove()
  assert.equal(cartTotal(f.s.cart),2098)
 })
-test('não emite senha na falha e preserva sequência entre clientes',()=>{
+test('não emite senha na falha e preserva sequência entre clientes',async()=>{
  const f=started()
  f.goto('payment');f.screen().rows[0].run();f.screen().actions[1].run()
  assert.equal(f.s.ticket,'')
  f.screen().actions[0].run()
  const approve=f.screen().actions[0].run
- approve();approve()
+ await Promise.all([approve(),approve()])
  assert.equal(f.s.ticket,'001')
  assert.ok(f.expired(f.s.updated+20000))
  f.reset()
  assert.equal(f.s.cart.length,0)
  f.goto('mode');f.screen().rows[0].run();f.add(quote(['beef']))
- f.goto('payment');f.screen().rows[2].run();f.screen().actions[0].run()
+ f.goto('payment');f.screen().rows[2].run();await f.screen().actions[0].run()
  assert.equal(f.s.ticket,'002')
  assert.match(f.screen().info,/pendente/)
 })
@@ -154,4 +155,35 @@ test('usa o preço, nome, disponibilidade e meios do catálogo remoto', async()=
 test('falha de conexão ou menu não publicado não utiliza preços locais',async()=>{
  await assert.rejects(loadMenu('x',async()=>({ok:false})))
  await assert.rejects(loadMenu('x',async()=>({ok:true,json:async()=>null})))
+})
+test('agrupa unidades iguais e recalcula quantidades e subtotais',()=>{
+ const f=started()
+ f.goto('cart')
+ f.screen().rows[0].more()
+ assert.equal(f.screen().rows.length,1)
+ assert.equal(f.screen().rows[0].count,2)
+ assert.equal(f.screen().rows[0].subtotal,fixture.money(2998))
+ f.screen().rows[0].less()
+ assert.equal(f.screen().rows[0].count,1)
+ f.screen().rows[0].remove()
+ assert.equal(f.s.cart.length,0)
+})
+test('repete a mesma requisição depois de perder a resposta',async()=>{
+ const calls=[]
+ const f=createBuilder({...menu,request_id:'uuid'},async body=>{
+  calls.push(body)
+  if(calls.length===1)throw Error('offline')
+  return {ticket:42}
+ }).createSession()
+ f.goto('mode');f.screen().rows[1].run()
+ f.add(quote(['bottom','beef']))
+ f.screen().rows[0].more()
+ f.goto('payment');f.screen().rows[2].run()
+ await f.screen().actions[0].run()
+ assert.equal(f.s.page,'retry')
+ assert.equal(f.s.ticket,'')
+ await f.screen().actions[0].run()
+ assert.equal(f.s.ticket,'042')
+ assert.deepEqual(calls[0],calls[1])
+ assert.deepEqual(calls[0],{p_request:'uuid',p_mode:'takeaway',p_method:'cashier',p_total:2498,p_lines:[['bottom','beef','top'],['sides_1']]})
 })

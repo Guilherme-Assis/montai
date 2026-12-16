@@ -20,10 +20,10 @@ Teste manual em celular e tablet vertical — toque para começar, selecione o c
 
 A primeira versão não processa vendas. O ambiente não inclui emulador, credenciais ou infraestrutura de produção.
 
-## Sprint 4 · Simulador local
+## Carrinho e pedidos de demonstração
 
 Escolha o consumo, monte o lanche e adicione ao carrinho. Os acompanhamentos e as bebidas são opcionais e valem para o pedido inteiro. O carrinho permite remover itens, voltar à montagem, alterar o consumo e cancelar o pedido.
 
 Os meios disponíveis vêm de restaurants.payment_methods. Por padrão, Pix e cartão permitem simular aprovação ou falha. A opção Caixa emite uma senha pendente. Nenhum pedido chega à cozinha, impressora ou instituição financeira.
 
-Cada instância numera as senhas a partir de 001 até o aplicativo ser reiniciado ou a página recarregada. A sessão é limpa após 90 segundos sem interação ou 20 segundos na tela de senha. Para testar, adicione um lanche, simule uma falha, troque para caixa e confirme a senha pendente. Comece outro pedido e confira o carrinho vazio.
+O Supabase gera a senha ao gravar o pedido e suas linhas. As simulações aprovadas e o caixa gravam pedidos de teste pendentes. Falhas simuladas não enviam pedidos. A sessão é limpa após 90 segundos sem interação ou 20 segundos na tela de senha. Para testar, adicione um lanche, simule uma falha, troque para caixa e confirme a senha pendente. Comece outro pedido e confira o carrinho vazio.
