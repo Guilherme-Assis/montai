@@ -27,3 +27,13 @@ Escolha o consumo, monte o lanche e adicione ao carrinho. Os acompanhamentos e a
 Os meios disponíveis vêm de restaurants.payment_methods. Por padrão, Pix e cartão permitem simular aprovação ou falha. A opção Caixa emite uma senha pendente. Nenhum pedido chega à cozinha, impressora ou instituição financeira.
 
 O Supabase gera a senha ao gravar o pedido e suas linhas. As simulações aprovadas e o caixa gravam pedidos de teste pendentes. Falhas simuladas não enviam pedidos. A sessão é limpa após 90 segundos sem interação ou 20 segundos na tela de senha. Para testar, adicione um lanche, simule uma falha, troque para caixa e confirme a senha pendente. Comece outro pedido e confira o carrinho vazio.
+
+## Painel de pedidos
+
+Execute npm run dev e acesse http://127.0.0.1:4173/admin ou abra admin.html. A prévia usa exemplos locais. Para operar, entre com usuário admin ou e-mail de uma conta vinculada. A sessão fica em memória até sair, recarregar ou expirar. Use Alterar senha no primeiro acesso.
+
+Escolha o restaurante e o ambiente. A fila consulta até 100 pedidos abertos em ordem de chegada a cada cinco segundos. O histórico mostra os 100 últimos encerrados por data de criação. A busca por senha filtra os registros carregados. Demonstrações usam demo_stage e não alteram o pagamento real.
+
+Caixa confirma recebimento no balcão e cancela pendências. Cozinha inicia preparo e marca como pronto. Ambos podem entregar. Gerência e proprietário podem fazer todas essas operações. Vendas reais via cartão e Pix aguardam integração com o provedor.
+
+O usuário admin corresponde ao identificador interno admin@montai.invalid, sem recuperação por e-mail. O vínculo global usa o UUID em montai_private.platform_admins, nunca o nome ou os metadados editáveis. Cada nova loja recebe o vínculo owner. Reserve essa conta para administração e use contas individuais na operação. Remover o vínculo global também remove os vínculos owner dessa conta. Execute supabase/tests/admin.sql para testar as permissões em transação com rollback.

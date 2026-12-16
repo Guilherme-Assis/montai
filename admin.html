@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montaí • Pedidos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111113;color:#fff7ef;font:15px system-ui;--orange:#ff914f}
+header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #343335;padding:15px 4%;background:#19191b}
+i{font:bold italic 34px Georgia;color:var(--orange);letter-spacing:-2px}
+main{width:92%;max-width:1650px;margin:32px auto}
+h1,h2,p{margin:0}h1{letter-spacing:-1.4px;font-size:32px}h2{font-size:17px}
+small,p,label{color:#bdb8b4;line-height:1.55}small{font-size:13px}
+button,input,select{font:inherit;color:inherit;padding:11px 15px;border:1px solid #403e40;background:#252527;border-radius:13px;min-height:44px}
+input{min-width:0;background:#151517}button{cursor:pointer;font-weight:650}button:hover{filter:brightness(1.18)}
+button:disabled{opacity:.55;cursor:wait}.hot,[aria-pressed=true]{background:var(--orange);color:#241307;border-color:transparent}
+[hidden]{display:none!important}.push{margin-left:auto}
+#login,dialog{max-width:430px;width:92%;padding:30px;border-radius:26px;background:#1e1d20;border:1px solid #39373a;color:inherit}
+#login{margin:10vh auto;display:grid;gap:17px}label input{width:100%;margin-top:5px}
+dialog::backdrop{background:#000b}dialog p{margin:16px 0}
+nav{margin:22px 0}#board{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+section{padding:13px;background:#19191b;border-radius:20px;min-height:280px;border:1px solid #29292c}
+section h2{display:flex;align-items:center;gap:9px;margin:4px 3px 18px}
+section h2:before{content:'';background:var(--tone);width:10px;height:10px;border-radius:50%}
+em{font:600 14px system-ui;background:#ffffff0f;padding:5px 10px;border-radius:20px;color:var(--tone)}
+article{padding:16px;background:#262528;border:1px solid #39373a;box-shadow:0 5px 12px #0002;border-radius:16px;margin-top:12px}
+strong{font-size:24px;letter-spacing:-.7px}article p{font-size:14px;margin:6px 0}
+article ul{border-block:1px dashed #514b48;list-style:none;padding:12px 0;margin:13px 0;display:grid;gap:12px}
+li small{display:block;margin-top:4px}footer{margin-bottom:12px}footer b{font-size:18px}
+article button{width:100%;font-size:14px}article .cancel{background:transparent;border:0;color:#edb5a1;min-height:36px;padding:6px;margin-top:5px}
+#note{color:#ffb28a;margin-bottom:12px}#note:empty{display:none}
+#history{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:14px}
+#badge{color:#ffc698;background:#ff964817;padding:7px 12px;border-radius:10px}
+#sync{color:#b8dcca}#error{color:#ffad91}
+@media(max-width:1150px){#board{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){#board{grid-template-columns:1fr}section{min-height:0}nav input,nav select{width:100%}nav .push{margin:0}header{gap:8px}#login{padding:22px}}
+</style>
+<header><i>Montaí</i><b>Admin</b><small id="badge">Operação</small><select id="stores" aria-label="Restaurante" hidden></select><small class="push" id="who"></small><button hidden id="password">Alterar senha</button><button hidden id="exit">Sair</button></header>
+<form id="login">
+<h1>Gestão de pedidos</h1><p>Acompanhe o pedido do caixa até a entrega.</p>
+<label>Usuário ou e-mail<input id="email" required type="text" autocomplete="username"></label>
+<label>Senha<input id="pass" type="password" required autocomplete="current-password"></label>
+<p id="error" role="alert"></p><button class="hot" id="enter">Entrar</button>
+<button type="button" id="sample">Explorar com pedidos fictícios</button>
+</form>
+<main hidden>
+<div class="row"><h1>Pedidos</h1><small class="push" id="sync"></small><button id="refresh">↻ Atualizar</button></div>
+<nav><button id="active" aria-pressed="true">Em andamento</button><button id="past" aria-pressed="false">Histórico</button>
+<select class="push" id="scope" aria-label="Ambiente"><option value="demo">Demonstração</option><option value="live">Vendas reais</option></select>
+<input type="search" id="search" aria-label="Buscar senha" placeholder="Buscar senha" inputmode="numeric"></nav>
+<p id="note" role="status"></p><div id="board"></div><div id="history"></div>
+</main>
+<dialog id="confirmation"><h2 id="question"></h2><p id="detail"></p><form method="dialog" class="row"><button value="no">Voltar</button><button value="yes" class="hot">Confirmar</button></form></dialog>
+<dialog id="credentials"><form id="reset">
+<h2>Alterar senha</h2><label>Nova senha com 12 ou mais caracteres<input type="password" required minlength="12" id="newpass" autocomplete="new-password"></label>
+<label>Repita a senha<input type="password" required id="repeat" autocomplete="new-password"></label>
+<p id="feedback"></p><button type="button" id="back">Voltar</button> <button class="hot">Salvar</button>
+</form></dialog>
+<script>
+const $=s=>document.querySelector(s),base='https://kybyvwobohxznusyywcp.supabase.co'
+const apikey='sb_publishable_EAaq07fmHX-QywIf6uh0LA_wW1jJ9Ni'
+const stages=['awaiting_payment','queued','preparing','ready','completed','cancelled']
+const names=['Aguardando pagamento','Na fila','Em preparo','Prontos','Entregue','Cancelado']
+const colors=['#ffaf68','#a1bffc','#c6a0ff','#74dbad']
+const labels=['Confirmar recebimento','Iniciar preparo','Marcar pronto','Entregar']
+const roles={owner:'Proprietário',manager:'Gerência',cashier:'Caixa',kitchen:'Cozinha'}
+const payment={cashier:'Caixa',pix:'Pix',card:'Cartão'}
+const money=v=>(v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+const ticket=o=>'#'+String(o.ticket).padStart(3,'0')
+const stage=o=>o.demo_stage||o.status
+const when=o=>new Date(o.created_at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+let session,orders=[],historyMode=false,busy=false,reading=false,version=0
+function el(parent,tag,text,style){
+ const node=document.createElement(tag)
+ if(text!=null)node.textContent=text
+ if(style)node.className=style
+ parent.append(node)
+ return node
+}
+async function api(path,body,token=session?.token,method=body?'POST':'GET'){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000)
+ try{
+  const res=await fetch(base+path,{method,headers:{apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal:abort.signal})
+  if(!res.ok)throw Error(String(res.status))
+  const text=await res.text()
+  return text?JSON.parse(text):null
+ }finally{clearTimeout(timer)}
+}
+function logout(message=''){
+ const token=session?.token
+ $('#credentials').close();$('#stores').replaceChildren();$('#stores').hidden=$('#password').hidden=true
+ session=null;version++;orders=[];reading=false;busy=false
+ $('#confirmation').close('no')
+ $('main').hidden=$('#exit').hidden=true;$('#login').hidden=false
+ $('#board').replaceChildren();$('#history').replaceChildren();$('#who').textContent=''
+ $('#error').textContent=message;$('#pass').value=''
+ if(token)api('/auth/v1/logout?scope=local',{},token).catch(()=>{})
+}
+$('#exit').onclick=()=>logout()
+$('#password').onclick=()=>{$('#feedback').textContent='';$('#credentials').showModal()}
+$('#credentials').onclose=()=>$('#reset').reset()
+$('#back').onclick=()=>$('#credentials').close()
+$('#reset').onsubmit=async e=>{
+ e.preventDefault()
+ if($('#newpass').value!==$('#repeat').value){$('#feedback').textContent='As senhas não coincidem.';return}
+ try{
+  await api('/auth/v1/user',{password:$('#newpass').value},session.token,'PUT')
+  logout('Senha alterada. Entre novamente.')
+ }catch{$('#feedback').textContent='Não foi possível salvar. Entre novamente e tente outra senha.'}
+}
+$('#stores').onchange=()=>{
+ const m=session.stores.find(x=>x.restaurant_id===$('#stores').value)
+ session.store=m.restaurant_id;session.role=m.role
+ $('#who').textContent=roles[m.role];$('#search').value='';reload(true)
+}
+$('#login').onsubmit=async e=>{
+ e.preventDefault()
+ $('#enter').disabled=$('#sample').disabled=true;$('#error').textContent=''
+ try{
+  const name=$('#email').value.trim()
+  const auth=await api('/auth/v1/token?grant_type=password',{email:name.toLowerCase()==='admin'?'admin@montai.invalid':name,password:$('#pass').value})
+  const stores=await api('/rest/v1/memberships?select=role,restaurant_id,restaurants!inner(name)&order=restaurant_id',null,auth.access_token)
+  const m=stores[0]
+  if(!m){logout('Conta sem restaurante vinculado.');return}
+  for(const store of stores)el($('#stores'),'option',store.restaurants.name).value=store.restaurant_id
+  $('#stores').hidden=$('#password').hidden=false
+  start({stores,token:auth.access_token,role:m.role,store:m.restaurant_id})
+ }catch(err){logout(err.message==='400'?'Confira o usuário e a senha.':'Falha ao entrar. Verifique a conexão.')}
+ finally{$('#enter').disabled=$('#sample').disabled=false;$('#pass').value=''}
+}
+function start(user){
+ $('#stores').disabled=false;session=user;historyMode=false;$('#scope').value='demo';$('#scope').disabled=!!user.preview
+ $('#login').hidden=true;$('main').hidden=$('#exit').hidden=false
+ $('#who').textContent=user.preview?'Prévia local':roles[user.role]
+ $('#search').value='';$('#sync').textContent='';$('#note').textContent=''
+ $('#refresh').hidden=!!user.preview
+ reload()
+}
+$('#sample').onclick=()=>{
+ orders=[0,1,2,3,0,4].map((n,i)=>({
+  id:i,ticket:42+i,created_at:new Date(Date.now()-(i+1)*120000),mode:i%2?'here':'takeaway',payment_method:['cashier','pix','card'][i%3],
+  is_demo:true,status:'awaiting_payment',demo_stage:stages[n],total_cents:i%2?1849:3547,
+  order_lines:[{line_no:1,subtotal_cents:1849,layers:['Base brioche','Carne 130 g','Cheddar','Topo brioche'].map(label=>({label,category:'layer'}))},
+   ...i%2?[]:[{line_no:2,subtotal_cents:999,layers:[{label:'Batata palito',category:'sides'}]},{line_no:3,subtotal_cents:699,layers:[{label:'Coca-Cola',category:'drinks'}]}]]
+ }))
+ start({preview:true,role:'owner'})
+}
+async function reload(clear=false){
+ if(!session||busy)return
+ if(clear){orders=[];version++;reading=false;render()}
+ if(session.preview){$('#sync').textContent='Dados fictícios • sem gravação';render();return}
+ if(reading)return
+ reading=true
+ const v=++version,demo=$('#scope').value==='demo'
+ try{
+  const field=demo?'demo_stage':'status'
+  const filter=historyMode?field+'=in.(completed,cancelled)':demo?'and=(status.neq.cancelled,or(demo_stage.is.null,demo_stage.in.(queued,preparing,ready)))':'status=in.(awaiting_payment,queued,preparing,ready)'
+  const data=await api('/rest/v1/orders?select=id,ticket,created_at,mode,payment_method,payment_status,status,demo_stage,is_demo,total_cents,order_lines(line_no,layers,subtotal_cents)&restaurant_id=eq.'+session.store+'&is_demo=eq.'+demo+'&'+filter+'&order=created_at.'+(historyMode?'desc':'asc')+'&limit=100')
+  if(v!==version)return
+  orders=data
+  $('#sync').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR')+' · a cada 5 s'
+  $('#note').textContent=data.length===100?'Exibindo 100 pedidos.':''
+  render()
+ }catch(err){
+  if(v!==version)return
+  if(err.message==='401'||err.message==='403')return logout('Entre novamente para continuar.')
+  $('#sync').textContent='Atualização indisponível';$('#note').textContent='Confira a conexão antes de continuar.'
+ }finally{if(v===version)reading=false}
+}
+function change(o,to,action){
+ const d=$('#confirmation')
+ $('#question').textContent=action+' • '+ticket(o)+'?'
+ $('#detail').textContent=(o.is_demo?'Simulação sem cobrança. ':to==='queued'?'Confirme somente após receber o valor. ':'')+payment[o.payment_method]+' · '+money(o.total_cents)
+ d.returnValue='no'
+ d.onclose=async()=>{
+  if(!session||busy||d.returnValue!=='yes')return
+  busy=true;reading=false;$('#scope').disabled=$('#stores').disabled=true
+  const v=++version
+  let failed=false
+  try{
+   if(session.preview)o.demo_stage=to
+   else await api('/rest/v1/rpc/advance_montai_order',{p_store:session.store,p_order:o.id,p_from:stage(o),p_to:to})
+  }catch{failed=true}
+  if(v!==version)return
+  busy=false;$('#stores').disabled=false;$('#scope').disabled=!!session.preview;await reload()
+  if(failed&&session)$('#note').textContent='Não foi possível confirmar a alteração. Confira a etapa atual antes de tentar de novo.'
+ }
+ d.showModal()
+}
+function card(parent,o){
+ const n=stages.indexOf(stage(o)),box=el(parent,'article'),head=el(box,'div',null,'row')
+ el(head,'strong',ticket(o));el(head,'small',when(o),'push')
+ el(box,'p',(o.mode==='here'?'Comer aqui':'Para levar')+(o.is_demo?' · Teste':''))
+ if(n>=4)el(box,'b',names[n])
+ const list=el(box,'ul')
+ for(const l of [...o.order_lines].sort((a,b)=>a.line_no-b.line_no)){
+  const extra=['sides','drinks'].includes(l.layers[0]?.category)
+  const li=el(list,'li')
+  el(li,'b',extra?l.layers[0].label:'Lanche personalizado')
+  if(!extra)el(li,'small',l.layers.map(x=>x.label).join(' · '))
+ }
+ const foot=el(box,'footer')
+ el(foot,'small',payment[o.payment_method]);el(foot,'b',money(o.total_cents),'push')
+ if(n<0||n>=4)return
+ if(n===0&&!o.is_demo&&o.payment_method!=='cashier'){el(box,'small','Aguardando provedor');return}
+ if(n===0&&session.role==='kitchen'||[1,2].includes(n)&&session.role==='cashier')return
+ const action=n===0&&o.is_demo?'Simular recebimento':labels[n]
+ el(box,'button',action,'hot').onclick=()=>change(o,stages[n+1],action)
+ if(n===0)el(box,'button','Cancelar pedido','cancel').onclick=()=>change(o,'cancelled','Cancelar pedido')
+}
+function render(){
+ const board=$('#board'),history=$('#history')
+ board.replaceChildren();history.replaceChildren()
+ board.hidden=historyMode;history.hidden=!historyMode
+ $('#active').setAttribute('aria-pressed',!historyMode);$('#past').setAttribute('aria-pressed',historyMode)
+ const rows=orders.filter(o=>ticket(o).includes($('#search').value.trim()))
+ if(historyMode){
+  const done=rows.filter(o=>stages.indexOf(stage(o))>=4)
+  if(!done.length)el(history,'p','Nenhum pedido encerrado.')
+  done.forEach(o=>card(history,o));return
+ }
+ colors.forEach((color,i)=>{
+  const section=el(board,'section'),sub=rows.filter(o=>stage(o)===stages[i])
+  section.style.setProperty('--tone',color)
+  el(el(section,'h2',names[i]),'em',sub.length,'push')
+  if(!sub.length)el(section,'p','Nenhum pedido')
+  sub.forEach(o=>card(section,o))
+ })
+}
+$('#search').oninput=render
+$('#scope').onchange=()=>reload(true)
+$('#active').onclick=()=>{if(!busy){historyMode=false;reload(!session.preview)}}
+$('#past').onclick=()=>{if(!busy){historyMode=true;reload(!session.preview)}}
+$('#refresh').onclick=()=>reload()
+setInterval(()=>{if(session&&!session.preview&&!document.hidden&&!document.querySelector('dialog[open]'))reload()},5000)
+</script></html>
