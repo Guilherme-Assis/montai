@@ -1,0 +1,324 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Montaí · Monte seu lanche</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101012;color:#fff7ed;font:15px system-ui,sans-serif;--accent:#ff8848;--soft:#c9c1b8;--card:#252427}
+main{max-width:820px;margin:auto;padding:0 clamp(12px,4vw,32px);height:100dvh;display:flex;flex-direction:column}
+button{color:inherit;background:var(--card);border:0;border-radius:24px;font:inherit;font-weight:650;min-height:44px;cursor:pointer;padding:0 14px;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}button:hover:enabled{filter:brightness(1.17)}button:active:enabled{transform:scale(.97)}
+header,section,footer,.line,nav,.counter,.card,.pick{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding:16px 0 8px}#brand{font:bold italic 32px Georgia;letter-spacing:-2px;color:var(--accent);display:flex;align-items:center;gap:8px}
+svg{width:24px;height:24px;vertical-align:middle}#bag{font-size:14px}#bag span{background:var(--accent);color:black;border-radius:100px;padding:3px 7px}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(25px,4dvh,38px);letter-spacing:-1.2px}small{color:var(--soft);font-size:13px}
+figure{position:relative;width:100%;height:clamp(148px,33dvh,520px);flex:none;overflow:hidden;background:radial-gradient(ellipse closest-side,#57352077,transparent)}
+#stage{position:relative;height:100%;aspect-ratio:1.25;margin:auto;max-width:100%}
+#stage img{position:absolute;left:50%;translate:-50% 50%;transition:width .38s,height .38s,bottom .38s,filter .3s;animation:fall .48s both;pointer-events:none}
+@keyframes fall{0%{transform:translateY(-45vh);animation-timing-function:cubic-bezier(.5,0,1,.6)}62%{transform:translateY(0) scaleY(.96)}79%{transform:translateY(-6px)}100%{transform:none}}
+#hint{position:absolute;top:14%;width:100%;text-align:center;color:#f2c7a5;font-size:14px}
+nav{justify-content:center;margin-bottom:12px}nav button{font-size:13px;background:#201f22}
+#groups{display:flex;gap:7px;overflow:auto;flex:none;scrollbar-width:none;padding:4px 1px 9px}
+#groups button{white-space:nowrap;font-size:14px;color:#ddd4cc;border:1px solid #383638}
+#groups [aria-pressed=true],.orange,footer button{background:var(--accent);color:#241308}
+aside{overflow:auto;flex:1;min-height:100px;display:grid;grid-template-columns:1fr;align-content:start;gap:9px;padding:3px 0 14px}
+.card{border-radius:20px;background:#1f1e21;border:1px solid #333236;padding:9px 12px 9px 4px}
+.pick{padding:0;flex:1;text-align:left;background:none;justify-content:flex-start;border-radius:10px;font-size:15px}
+.pick img{width:clamp(60px,19vw,110px);height:65px;object-fit:fill}
+.pick:disabled{opacity:1}em{display:block;color:#ffaf7c;font:600 14px system-ui;margin-top:5px}
+.counter button{width:44px;font-size:23px;padding:0}.counter{min-width:118px}
+.counter span{font-weight:bold}
+bottom-bar{border-top:1px solid #353437;padding:8px 0 max(12px,env(safe-area-inset-bottom));display:block}
+label{display:flex;align-items:center;gap:6px;min-height:38px;font-size:13px;cursor:pointer}input{accent-color:var(--accent);width:19px;height:19px}
+footer button{width:100%;border-radius:18px;min-height:58px;display:flex;align-items:center;justify-content:space-between;font-size:16px}
+footer strong{font-size:19px}bottom-bar section{margin:3px 2px 9px}
+[hidden]{display:none!important}
+@media(min-width:740px){aside{grid-template-columns:repeat(2,1fr)}aside:not(:has(.card:not([hidden]) ~ .card:not([hidden]))) .card{grid-column:1/-1}.pick img{width:90px}#groups button{flex:auto}}
+@media(max-height:740px){figure{height:25dvh}header{padding:5px 0}nav{margin-bottom:4px}footer button{min-height:48px}h1{font-size:22px}}
+@media(max-width:360px){button{padding:0 9px}.counter{min-width:104px;gap:3px}.pick{font-size:13px}.card{padding-right:5px}footer button,footer strong{font-size:14px}}
+@media(max-height:620px){main{height:auto}aside{max-height:230px}}
+@media(prefers-reduced-motion:reduce){#stage img{animation:none;transition:none}}
+body{margin:0}
+#kiosk{max-width:680px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:clamp(18px,5vw,44px);background:radial-gradient(ellipse at 70% 10%,#ff783210,transparent 60%)}
+.mast{display:flex;align-items:center;justify-content:space-between}
+.mast i{font:bold italic 36px Georgia;color:var(--accent);letter-spacing:-2px}
+.mast small{letter-spacing:1.5px;font-size:10px;background:#ffffff0d;border-radius:20px;padding:9px 12px}
+#kiosk p{color:#d9cec7;line-height:1.55}
+#kiosk p:empty,#choices:empty{display:none}
+#kiosk.home h1{font-size:clamp(40px,8vh,76px);line-height:1.04;letter-spacing:-.055em;max-width:11ch}
+#kiosk.receipt h1{font-size:clamp(45px,11vw,86px);color:var(--accent)}
+.hero{position:relative;align-self:center;width:min(100%,53vh);aspect-ratio:1.25;background:radial-gradient(ellipse,#fa7f3226,transparent 69%)}
+.hero img{position:absolute;left:50%;translate:-50% 50%;filter:drop-shadow(0 5px 4px #16090088)}
+#choices,#actions{display:grid;gap:10px}
+.option{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:10px;padding:17px;border-radius:20px;background:#222124;border:1px solid #383638}
+.option div:first-child{min-width:0}
+.option b{font-size:17px}
+.option small{display:block;margin-top:5px;line-height:1.45;font-weight:400}
+.option em{font-size:28px}
+#actions{position:sticky;bottom:0;background:#111113;padding:12px 0 max(10px,env(safe-area-inset-bottom))}
+#actions button{font-size:16px;min-height:50px}
+#actions .orange{min-height:60px;font-size:18px;font-weight:800}
+#actions>small{text-align:center;font-size:12px}
+#kiosk.cart{gap:12px;justify-content:flex-start}
+.cart #choices{margin-top:6px}
+.cart .option{display:grid;grid-template-columns:clamp(64px,21vw,104px) 1fr;gap:8px 12px;padding:12px;background:linear-gradient(120deg,#292528,#1c1b1e)}
+.mini{display:grid;place-items:center;position:relative;font-size:34px;aspect-ratio:1;border-radius:18px;background:radial-gradient(#61371d66,#100f12)}
+.mini img{position:absolute;left:50%;translate:-50% 50%;filter:drop-shadow(0 2px 2px #12090188)}
+.cart .option strong{color:#ffa974;font-size:17px;white-space:nowrap}
+.cart .option section{flex-wrap:wrap}
+.cart .counter{justify-self:end;background:#131215;border-radius:30px;font-weight:700}
+.cart .counter button:first-child{background:transparent}
+.remove{font-size:13px;color:#e2c4b3;padding:0;background:none}
+#changes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#changes button{font-size:13px;border-radius:14px;padding:4px}
+#changes button:last-child{background:transparent;color:#d2b6aa}
+.cart #actions{margin-top:auto;border-top:1px dashed #51463e}
+.cart #actions strong{font-size:24px}
+.cart #actions .orange{border-radius:18px}
+.cart #actions .orange:after{content:'  →'}
+@media(max-height:700px){#actions{position:static}}
+@media(max-width:365px){.option{padding:12px;flex-wrap:wrap}}
+</style>
+<div id="kiosk"></div><main hidden>
+<header><div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 13C4 1 28 1 29 13ZM3 18Q7 14 12 18T22 18T29 18M3 23H29Q28 29 23 29H9Q4 29 3 23Z"/></svg>Montaí</div>
+<button id="bag">Carrinho <span>0</span></button></header>
+<h1>Monte seu lanche</h1>
+<figure><div id="stage"></div><div id="hint">Escolha o primeiro ingrediente</div></figure>
+<nav><button id="spread">Separar</button><button id="undo">Desfazer</button><button id="clearAll">Limpar</button></nav>
+<div id="groups" role="group" aria-label="Categorias"></div>
+<aside></aside>
+<bottom-bar>
+<label hidden><input type="checkbox" checked><span id="topPrice"></span></label>
+<section><small id="summary"></small><small>Preços de teste</small></section>
+<footer><button id="add">Adicionar ao carrinho <strong aria-live="polite"></strong></button></footer>
+</bottom-bar></main>
+<script>
+const kioskPaths={"home":"","mode":"consumo","build":"montar","sides":"acompanhamentos","drinks":"bebidas","cart":"carrinho","payment":"pagamento","confirm":"confirmacao","cancel":"cancelar","receipt":"senha","failed":"falha","retry":"tentar-novamente","sending":"enviando","limit":"limite","rejected":"recusado"}
+const initialPath=location.pathname.replace(/\/index\.html$/,'/')
+const segment=initialPath.split('/').filter(Boolean).at(-1)
+const kioskBase=['totem','app',...Object.values(kioskPaths)].includes(segment)
+ ?initialPath.replace(/[^/]+\/?$/,''):initialPath.endsWith('/')?initialPath:initialPath+'/'
+if(/^https?:$/.test(location.protocol)){
+ const base=document.createElement('base')
+ base.href=location.origin+kioskBase
+ document.head.append(base)
+}
+function kioskRoute(page){
+ if(!/^https?:$/.test(location.protocol))return
+ const part=kioskPaths[page]
+ const path=kioskBase+(part?part+'/':'')
+ if(location.pathname!==path)history.replaceState(null,'',path)
+}
+</script>
+<script src="./packages/builder/index.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+const art=id=>'./apps/kiosk/assets/'+id+'.png'
+function escapeText(value){
+ const text=document.createElement('span')
+ text.textContent=value
+ return text.innerHTML.replaceAll('"','&quot;')
+}
+function home(){
+ $('main').hidden=true
+ const kiosk=$('#kiosk')
+ kiosk.hidden=false
+ kiosk.className='home'
+ kiosk.innerHTML='<div class="mast"><i>Montaí</i><small>DEMONSTRAÇÃO</small></div><h1>Seu lanche, do seu jeito.</h1><div class="hero"></div><p>Escolha cada camada e veja seu lanche ganhar forma.</p><div id="actions"><button class="orange">Toque para começar</button><small>Preços de teste · Sem cobrança ou envio à cozinha</small></div>'
+ for(const [key,w,h,y] of [['slate',92,64,23],['bottom',63,49,32],['lettuce',70,44,36],['beef',64,51,45],['cheddar',65,42,49],['bacon',68,43,53],['tomato',62,38,57],['top',65,63,69]]){
+  const img=new Image()
+  img.src=art(key);img.alt=''
+  Object.assign(img.style,{width:w+'%',height:h+'%',bottom:y+'%'})
+  $('.hero').append(img)
+ }
+ const start=$('#actions button')
+ start.onclick=async()=>{
+  start.disabled=true;start.textContent='Carregando cardápio…'
+  try{mount(await loadMenu())}
+  catch{
+   start.disabled=false;start.textContent='Tentar novamente'
+   $('#kiosk p').textContent='Não foi possível carregar o cardápio. Confira sua conexão.'
+  }
+ }
+}
+function mount(modelData){
+ const {images,createSession,categories,catalog,prices,isTop,isBread,quote,layout,change,money}=modelData
+ const controller=new AbortController()
+ let stack=[],expanded=false,step=0
+const session=createSession()
+session.goto('mode')
+$('#groups').replaceChildren()
+$('aside').replaceChildren()
+let historyStack=[]
+const tabs=categories.map(({label},i)=>{
+ const tab=document.createElement('button')
+ tab.onclick=()=>{step=i;draw();$('aside').scrollTop=0;tab.scrollIntoView({inline:'center',block:'nearest'})}
+ $('#groups').append(tab)
+ return tab
+})
+function edit(id,d){
+ historyStack.push([stack,$('input').checked])
+ if(isTop(id))$('input').checked=d>0
+ stack=change(stack,id,d)
+ draw()
+}
+const cards={}
+for(const id of categories.flatMap(c=>c.items)){
+ const name=escapeText(catalog[id])
+ const card=cards[id]=document.createElement('article')
+ card.className='card'
+ card.innerHTML='<button class="pick"><img alt="" src="'+art(images[id])+'"><span>'+name+'<em>'+money(prices[id])+'</em></span></button><div class="counter"><button aria-label="Retirar '+name+'">−</button><span></span><button class="orange" aria-label="Adicionar '+name+'">+</button></div>'
+ const [pick,minus,plus]=card.querySelectorAll('button')
+ pick.onclick=plus.onclick=()=>edit(id,1)
+ minus.onclick=()=>edit(id,-1)
+ $('aside').append(card)
+}
+function draw(){
+ if(stack.length<2)expanded=false
+ const order=quote(stack,$('input').checked)
+ $('label').hidden=!order.lid
+ if(order.lid)$('#topPrice').textContent=catalog[order.lid]+' (+ '+money(prices[order.lid])+')'
+ $('#summary').textContent=stack.length+(stack.length===1?' camada':' camadas')+(order.addTop?' + topo incluso':'')
+ $('#hint').hidden=!!stack.length
+ $('#spread').disabled=stack.length<2
+ $('#spread').textContent=expanded?'Juntar':'Separar'
+ $('#undo').disabled=!historyStack.length
+ $('#add').disabled=$('#clearAll').disabled=!stack.length
+ $('footer strong').textContent=money(order.price)
+ $('#bag span').textContent=session.s.cart.length
+ tabs.forEach((tab,i)=>{
+  const {items,label}=categories[i]
+  const count=stack.filter(k=>items.includes(k)).length
+  tab.textContent=label+(count?' · '+count:'')
+  tab.setAttribute('aria-pressed',step===i)
+ })
+ for(const [id,card] of Object.entries(cards)){
+  card.hidden=!categories[step].items.includes(id)
+  const n=stack.filter(k=>k===id).length
+  card.querySelector('.counter span').textContent=n
+  const [pick,minus,plus]=card.querySelectorAll('button')
+  minus.disabled=!n
+  pick.disabled=plus.disabled=n>0&&isBread(id)
+ }
+ const old=new Map([...$('#stage').children].map(el=>[el.dataset.key,el]))
+ layout(stack,expanded).forEach(({id,key,width,height,y},i)=>{
+  const el=old.get(key)||new Image()
+  if(!old.has(key)){
+   el.src=art(images[id]||id);el.alt=catalog[id]||'Ardósia';el.dataset.key=key
+   $('#stage').append(el)
+  }
+  old.delete(key)
+  const shadow=expanded?'0 9px 7px #18090077':'0 '+(i?3:6)+'px 4px #18090088'
+  Object.assign(el.style,{bottom:y+'%',width:width+'%',height:height+'%',zIndex:i,filter:'drop-shadow('+shadow+')'})
+ })
+ old.forEach(el=>el.remove())
+}
+function clearStack(){
+ historyStack=[];stack=[];step=0;$('input').checked=true;draw()
+ $('#groups').scrollLeft=0;$('aside').scrollTop=0
+}
+function drawPage(){
+ const {page,mode,cart}=session.s
+ kioskRoute(page)
+ const kiosk=$('#kiosk')
+ const build=page==='build'
+ $('main').hidden=!build
+ kiosk.hidden=build
+ if(page==='home'){
+  controller.abort();clearInterval(timer);clearStack()
+  $('#groups').replaceChildren();$('aside').replaceChildren()
+  home();return
+ }
+ if(build){
+  $('#bag span').textContent=cart.length
+  $('bottom-bar small:last-child').textContent=mode+' · Teste'
+  draw()
+  return
+ }
+ const model=session.screen()
+ kiosk.className=page
+ kiosk.innerHTML='<div class="mast"><i>Montaí</i><small>DEMONSTRAÇÃO</small></div><h1>'+escapeText(model.title)+'</h1>' + '<p>'+escapeText(model.info)+'</p><div id="choices"></div><div id="actions"></div>'
+ const choices=$('#choices'),actions=$('#actions')
+ function button(parent,text,action,primary=false,label){
+  const el=document.createElement('button')
+  el.textContent=text
+  if(label)el.setAttribute('aria-label',label)
+  if(primary)el.className='orange'
+  el.onclick=()=>{
+   const y=window.scrollY
+   if(session.expired())session.reset()
+   else{session.s.updated=Date.now();action()?.then?.(drawPage)}
+   drawPage()
+   window.scrollTo(0,page===session.s.page?y:0)
+  }
+  parent.append(el)
+  return el
+ }
+ for(const r of model.rows){
+  const line=r.run?button(choices,'',r.run):document.createElement('article')
+  if(!r.run)choices.append(line)
+  line.className='option'
+  line.innerHTML='<div><b>'+escapeText(r.name)+'</b><small>'+escapeText(r.detail)+'</small></div>'
+  if(r.remove){
+   const mini=document.createElement('div')
+   mini.className='mini';mini.setAttribute('aria-hidden','true')
+   if(r.layers)for(const {id,width,height,y} of layout(r.layers)){
+    const img=new Image()
+    img.src=art(images[id]||id)
+    Object.assign(img.style,{width:width+'%',height:height+'%',bottom:y+'%'})
+    mini.append(img)
+   }else mini.textContent=r.icon
+   line.prepend(mini)
+   const title=line.querySelector('b')
+   title.outerHTML='<section>'+title.outerHTML+'<strong>'+r.subtotal+'</strong></section>'
+   button(line,'Remover',r.remove,false,'Remover '+r.name).className='remove'
+  }
+  if(r.run)line.insertAdjacentHTML('beforeend','<em>→</em>')
+  if(r.more){
+   const counter=document.createElement('div')
+   counter.className='counter'
+   button(counter,'−',r.less,false,'Retirar '+r.name).disabled=!r.count
+   counter.append(String(r.count))
+   button(counter,'+',r.more,true,'Adicionar '+r.name)
+   line.append(counter)
+  }
+
+ }
+ if(cart.length)actions.innerHTML='<section>Total do pedido <strong>'+model.amount+'</strong></section>'
+ const changes=document.createElement('div')
+ if(page==='cart'){changes.id='changes';actions.before(changes)}
+ for(const a of model.actions)button(page==='cart'&&!a.primary?changes:actions,a.label,a.run,a.primary)
+ actions.insertAdjacentHTML('beforeend','<small>Preços de teste · Sem cobrança ou envio à cozinha</small>')
+}
+function expire(){
+ if(!session.expired())return false
+ session.reset();drawPage();window.scrollTo(0,0)
+ return true
+}
+for(const type of ['pointerdown','keydown','click','wheel']){
+ document.addEventListener(type,e=>{
+  if(expire()){e.stopImmediatePropagation();e.preventDefault()}
+  else if(session.s.page!=='receipt')session.s.updated=Date.now()
+ },{capture:true,signal:controller.signal})
+}
+document.addEventListener('visibilitychange',expire,{signal:controller.signal})
+const timer=setInterval(expire,500)
+$('#bag').onclick=()=>{session.goto('cart');drawPage()}
+$('#add').onclick=()=>{
+ if(!stack.length||$('main').inert)return
+ const item=quote(stack,$('input').checked)
+ $('main').inert=true
+ stack=item.layers;expanded=false;draw()
+ setTimeout(()=>{
+  session.add(item);clearStack();$('main').inert=false;drawPage()
+ },matchMedia('(prefers-reduced-motion: reduce)').matches?0:510)
+}
+$('input').onchange=draw
+$('#undo').onclick=()=>{if(historyStack.length){const [previous,checked]=historyStack.pop();stack=previous;$('input').checked=checked}draw()}
+$('#clearAll').onclick=clearStack
+$('#spread').onclick=()=>{expanded=!expanded;draw()}
+drawPage()
+}
+home()
+if(segment&&Object.values(kioskPaths).includes(segment)){
+ kioskRoute('home')
+ $('#kiosk p').textContent='Comece um novo pedido para continuar.'
+}
+</script></html>
