@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aplicações · Montaí</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f1;color:#252320;font:16px/1.45 system-ui,sans-serif}
+header{background:white;border-bottom:1px solid #e7e4dc}
+header div,main{width:min(94%,1060px);margin:auto;padding:0 12px}
+header div{display:flex;align-items:center;gap:20px;height:74px;color:#645f57;font-size:14px}
+i{font:bold italic 34px Georgia;letter-spacing:-2px;color:#da490b}
+h1{font-size:clamp(32px,5vw,44px);letter-spacing:-.05em;margin:32px 0 0}
+h2{font-size:18px;margin:26px 0 12px}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;--ink:#ad3909;--fill:#ffede1}
+nav:nth-of-type(2){--ink:#146459;--fill:#def4eb}
+nav:nth-of-type(3){--ink:#53469c;--fill:#eeebff}
+a{display:flex;align-items:center;gap:14px;padding:20px 16px;background:white;border:1px solid #e5e1db;border-radius:18px;color:inherit;text-decoration:none;box-shadow:0 3px 4px #44290004}
+a:hover,a:focus-visible{border-color:var(--ink);color:var(--ink);box-shadow:0 5px 18px #4429000e}
+svg{width:46px;height:46px;flex:none;padding:10px;background:var(--fill);color:var(--ink);border-radius:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+small{display:block;color:#66615c;margin-top:3px}
+a:after{content:"";width:7px;height:7px;flex:none;border:solid #918c83;border-width:2px 2px 0 0;transform:rotate(45deg);margin:0 4px 0 auto}
+p{color:#68645c;font-size:14px;margin:20px 0 42px}
+</style>
+<header><div><i>Montaí</i> Central de navegação</div></header>
+<main>
+<h1>Aplicações</h1>
+<h2>Atendimento</h2><nav aria-label="Atendimento">
+<a href="../app/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10a7 6 0 0 1 14 0z M3 14h18 M5 18h14l-1 3H6z"/></svg><span><b>App do cliente</b><small>Montar um lanche</small></span></a>
+<a href="../totem/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h12v16H6z M12 18v4m-4 0h8 M10 14h4"/></svg><span><b>Totem</b><small>Iniciar autoatendimento</small></span></a>
+<a href="../admin/pedidos/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-2-3 2-3-2-4 2z M9 8h6m-6 5h4"/></svg><span><b>Pedidos</b><small>Receber e acompanhar pedidos</small></span></a>
+</nav>
+<h2>Cozinha</h2><nav aria-label="Cozinha">
+<a href="../cozinha/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15a5 5 0 0 1 1-10 6 6 0 0 1 10 0 5 5 0 0 1 1 10v6H6z M6 17h12"/></svg><span><b>Painel da cozinha</b><small>Gerenciar a fila de preparo</small></span></a>
+<a href="../cozinha/?modo=tv"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20v13H2z M12 17v4m-5 0h10"/></svg><span><b>Modo TV</b><small>Exibir pedidos no monitor</small></span></a>
+</nav>
+<h2>Administração</h2><nav aria-label="Administração">
+<a href="../admin/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span><b>Painel administrativo</b><small>Acessar a gestão da loja</small></span></a>
+<a href="../admin/cardapio/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3h16v18H4z M8 3v18 M12 8h4m-4 4h4"/></svg><span><b>Cardápio</b><small>Gerenciar ingredientes e preços</small></span></a>
+<a href="../admin/equipe/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a7 6 0 0 1 14 0 M18 5q5 3 0 6 M19 15q3 1 3 5"/></svg><span><b>Equipe</b><small>Gerenciar acessos</small></span></a>
+<a href="../admin/restaurantes/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10l2-7h14l2 7H3z M5 10v11h14V10 M9 21v-7h6v7"/></svg><span><b>Restaurantes</b><small>Consultar estabelecimentos</small></span></a>
+<a href="../admin/historico/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7 M3 5v5h5 M12 7v6l4 2"/></svg><span><b>Histórico</b><small>Consultar pedidos anteriores</small></span></a>
+</nav>
+<p>O acesso aos dados da loja depende das permissões da sua conta.</p></main></html>

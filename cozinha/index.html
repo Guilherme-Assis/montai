@@ -123,8 +123,9 @@ dialog article{box-shadow:none}
 body.linked #shop{display:block;max-width:240px;overflow-wrap:anywhere}
 body.linked #demo{margin-left:0}
 @media(max-width:810px){body.linked #shop{max-width:150px;font-size:13px}body.linked header{gap:6px}}
+.appsLink{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid;border-radius:12px;color:inherit;text-decoration:none;font:700 14px system-ui;white-space:nowrap}.appsLink:hover{text-decoration:underline}
 </style>
-<header><div class="brand"><span id="logo"></span>Montaí</div><span id="shop">Don Burgueria</span><div id="display"><button id="work">Operacional</button><button id="tv">Modo TV</button></div><span id="pages" hidden></span><span class="push" id="demo">Demonstração</span><span id="connection" role="status"></span><button id="link">Conectar</button><time></time><button class="square" id="sound"></button><button class="square" id="theme"></button><button class="square" id="reset" aria-label="Reiniciar demonstração" title="Reiniciar demonstração"></button><button class="square" id="full" aria-label="Tela cheia" title="Tela cheia"></button></header>
+<header><div class="brand"><span id="logo"></span>Montaí</div><a class="appsLink" href="../menu/" target="_blank" rel="noopener" aria-label="Aplicações (abre em nova aba)">Aplicações ↗</a><span id="shop">Don Burgueria</span><div id="display"><button id="work">Operacional</button><button id="tv">Modo TV</button></div><span id="pages" hidden></span><span class="push" id="demo">Demonstração</span><span id="connection" role="status"></span><button id="link">Conectar</button><time></time><button class="square" id="sound"></button><button class="square" id="theme"></button><button class="square" id="reset" aria-label="Reiniciar demonstração" title="Reiniciar demonstração"></button><button class="square" id="full" aria-label="Tela cheia" title="Tela cheia"></button></header>
 <main><div class="row" id="tools"><div><h1>Cozinha</h1><p id="summary"></p><span id="notice"></span></div>
 <nav class="push" aria-label="Filtrar pedidos"></nav><button id="add">Simular pedido</button></div>
 <div id="board"></div></main>
@@ -143,7 +144,7 @@ body.linked #demo{margin-left:0}
 <button class="action">Abrir cozinha</button><button id="back" type="button">Trocar conta</button>
 </form>
 <p id="loginError" role="alert"></p>
-<button id="local" type="button">Explorar demonstração local</button>
+<button id="local" type="button">Explorar demonstração local</button><a class="appsLink" href="../menu/" target="_blank" rel="noopener" aria-label="Aplicações (abre em nova aba)">Aplicações ↗</a>
 </dialog><div hidden id="toast" role="status"></div>
 <script src="../packages/builder/index.js"></script>
 <script>

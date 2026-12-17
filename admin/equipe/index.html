@@ -61,8 +61,9 @@ article button{width:100%;font-size:14px}article .cancel{background:transparent;
 #phone{border:0;width:100%;height:76dvh;border-radius:16px;margin-top:10px;background:#111}
 a.shopLink{color:#ffad7b;padding:10px 0;display:block}
 .record img{width:56px;height:56px;object-fit:contain}
+.appsLink{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid;border-radius:12px;color:inherit;text-decoration:none;font:700 14px system-ui;white-space:nowrap}.appsLink:hover{text-decoration:underline}
 </style>
-<header><i>Montaí</i><b>Admin</b><small id="badge">Operação</small><select id="stores" aria-label="Restaurante" hidden></select><small class="push" id="who"></small><button hidden id="password">Alterar senha</button><button hidden id="exit">Sair</button></header>
+<header><i>Montaí</i><b>Admin</b><small id="badge">Operação</small><a class="appsLink" id="appsLink" target="_blank" rel="noopener" aria-label="Aplicações (abre em nova aba)">Aplicações ↗</a><select id="stores" aria-label="Restaurante" hidden></select><small class="push" id="who"></small><button hidden id="password">Alterar senha</button><button hidden id="exit">Sair</button></header>
 <form id="login">
 <h1>Gestão de pedidos</h1><p>Acompanhe o pedido do caixa até a entrega.</p>
 <label>Usuário ou e-mail<input id="email" required type="text" autocomplete="username"></label>
@@ -311,6 +312,7 @@ function field(parent,title,value='',type='text',options={}){
 }
 const mediaRoot=base+'/storage/v1/object/public/montai-media/'
 const publicRoot=hosted?location.origin+adminRoot.slice(0,-6):'https://guilherme-assis.github.io/montai/'
+$('#appsLink').href=publicRoot+'menu/'
 function mediaField(form,key,kind,title,initial,fallback=''){
  const box=el(form,'div',null,'mediaBox')
  const label=el(box,'label',title)
