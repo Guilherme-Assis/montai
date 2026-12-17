@@ -82,3 +82,7 @@ Abra /cozinha/ e /cozinha/?modo=tv em dispositivos separados. Em cada tela, entr
 - Os eventos de orders acionam nova leitura do banco. Há reconciliação a cada 30 segundos, consulta a cada 5 segundos sem canal e bloqueio de alterações offline.
 - As marcações são salvas por linha e camada. O timer usa a entrada na etapa registrada no banco. Para pedidos antigos sem registro de transição, usa a criação. Entregues mostra as últimas 24 horas. O modo TV é de leitura. Ações sincronizadas não têm desfazer local.
 - Rode supabase/tests/kitchen.sql no ambiente de testes para validar a fila, os acessos e a separação de ambientes. A transação termina em rollback.
+
+## Central de aplicações
+
+Abra `/menu/` para acessar atendimento, cozinha, modo TV e administração. O atalho Aplicações nos painéis abre outra aba para preservar o trabalho em andamento. O totem e as páginas de loja ficam sem esse atalho.

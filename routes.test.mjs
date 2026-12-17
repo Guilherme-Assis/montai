@@ -29,3 +29,12 @@ test('endereço por loja mantém o slug durante a montagem',()=>{
  assert.equal(url,'/montai/loja/nova-loja/montar/')
 })
 test('cozinha publicada com o montador compartilhado',()=>assert.equal(files.get('cozinha/index.html'),'cozinha/index.html'))
+test('destinos do menu existem também no GitHub Pages',()=>{
+ const html=readFileSync(files.get('menu/index.html'),'utf8')
+ const links=[...html.matchAll(/href="([^"]+)"/g)].map(m=>new URL(m[1],'https://example.org/montai/menu/'))
+ assert.ok(links.some(url=>url.pathname==='/montai/cozinha/'&&url.search==='?modo=tv'))
+ for(const url of links){
+  assert.ok(url.pathname.startsWith('/montai/'))
+  assert.ok(files.has(url.pathname.slice(8)+'index.html'),url.href)
+ }
+})

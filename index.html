@@ -82,6 +82,7 @@ body{background-size:cover;background-position:center;background-attachment:fixe
 .sidePhoto{width:60px;height:60px;object-fit:contain}
 .option:has(.sidePhoto){flex-wrap:wrap}
 .mini .extraPhoto{width:92%;height:92%;object-fit:contain;bottom:50%}
+.appsLink{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid;border-radius:12px;color:inherit;text-decoration:none;font:700 14px system-ui;white-space:nowrap}.appsLink:hover{text-decoration:underline}
 </style>
 <div id="kiosk"></div><main hidden>
 <header><div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 13C4 1 28 1 29 13ZM3 18Q7 14 12 18T22 18T29 18M3 23H29Q28 29 23 29H9Q4 29 3 23Z"/></svg>Montaí</div>
@@ -166,6 +167,9 @@ function home(){
   img.src=art(key);img.alt=''
   Object.assign(img.style,{width:w+'%',height:h+'%',bottom:y+'%'})
   $('.hero').append(img)
+ }
+ if(!shopPath&&!preview&&segment!=='totem'&&location.protocol!=='file:'){
+  $('#actions').insertAdjacentHTML('beforeend','<a class="appsLink" href="menu/">Aplicações</a>')
  }
  const start=$('#actions button')
  const generation=++requestVersion
