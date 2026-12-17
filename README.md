@@ -71,4 +71,14 @@ Acesse /cozinha/ para testar com pedidos fictícios. O cronômetro mostra o temp
 
 No modo Operacional, marque as camadas no cartão ou abra a montagem ampliada. O relógio de cada pedido mede o tempo na etapa atual. Após 5 minutos o relógio fica amarelo. Aos 10 minutos o cartão ganha borda vermelha pulsante, fixa para quem usa movimento reduzido.
 
-O link /cozinha/?modo=tv abre a visão de leitura. As telas giram a cada 10 segundos quando há mais pedidos do que espaço. Use o ícone de som em cada aba para habilitar o aviso de novos pedidos. A demonstração sincroniza abas da mesma origem no mesmo perfil de navegador. A comunicação entre dispositivos exige integração futura com o backend.
+O link /cozinha/?modo=tv abre a visão de leitura. As telas giram a cada 10 segundos quando há mais pedidos do que espaço. Use o ícone de som em cada aba para habilitar o aviso de novos pedidos. A demonstração sincroniza abas da mesma origem no mesmo perfil de navegador. Para sincronizar dispositivos, use a entrada autenticada descrita abaixo.
+
+## Cozinha sincronizada
+
+Abra /cozinha/ e /cozinha/?modo=tv em dispositivos separados. Em cada tela, entre como cozinha, gerente ou proprietário. Selecione o mesmo restaurante e ambiente. O login fica em memória e precisa ser feito de novo após recarregar. O SDK do Supabase é carregado do jsDelivr com versão fixa e verificação de integridade.
+
+- Teste sincronizado recebe pedidos de demonstração após Simular recebimento no painel administrativo. A demonstração local continua separada e não consulta o banco.
+- Vendas pagas mostra apenas pedidos reais pagos e liberados. A integração não habilita vendas ou pagamentos.
+- Os eventos de orders acionam nova leitura do banco. Há reconciliação a cada 30 segundos, consulta a cada 5 segundos sem canal e bloqueio de alterações offline.
+- As marcações são salvas por linha e camada. O timer usa a entrada na etapa registrada no banco. Para pedidos antigos sem registro de transição, usa a criação. Entregues mostra as últimas 24 horas. O modo TV é de leitura. Ações sincronizadas não têm desfazer local.
+- Rode supabase/tests/kitchen.sql no ambiente de testes para validar a fila, os acessos e a separação de ambientes. A transação termina em rollback.
