@@ -1,11 +1,19 @@
 // Public Data API credentials. This RPC only returns explicitly published menus.
 const menuURL='https://kybyvwobohxznusyywcp.supabase.co/rest/v1/rpc/get_montai_menu'
 const publishableKey='sb_publishable_EAaq07fmHX-QywIf6uh0LA_wW1jJ9Ni'
+const mediaBase='https://kybyvwobohxznusyywcp.supabase.co/storage/v1/object/public/montai-media/'
+function media(path){
+ return typeof path==='string'&&/^[a-f0-9-]{36}\/(item|logo|background)\/[a-f0-9-]{36}\.(png|jpg|webp)$/.test(path)?mediaBase+path:null
+}
+function contrast(color){
+ const [r,g,b]=color.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+ return .2126*r+.7152*g+.0722*b>.179?'#090909':'#ffffff'
+}
 async function submit(payload){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),15000)
  try{
-  const res=await fetch(menuURL.replace('get_montai_menu','submit_montai_demo'),{
+  const res=await fetch(menuURL.replace('get_montai_menu',payload.p_slug?'submit_shop_demo':'submit_montai_demo'),{
    method:'POST',signal:controller.signal,headers:{apikey:publishableKey,'Content-Type':'application/json'},
    body:JSON.stringify(payload)})
   if(!res.ok){
@@ -25,14 +33,19 @@ async function loadMenu(slug='don-burgueria',request=fetch){
     headers:{apikey:publishableKey,'Content-Type':'application/json'},
     body:JSON.stringify({p_slug:slug})})
   if(!response.ok)throw Error('Falha ao buscar o cardápio')
-  return createBuilder(await response.json())
+  const menu=await response.json()
+  if(menu?.slug&&menu.slug!==slug)throw Error('Loja incorreta')
+  return createBuilder(menu)
  }finally{clearTimeout(timer)}
 }
 function createBuilder(menu,send=submit){
  if(!menu?.categories?.length)throw Error('Cardápio indisponível')
  const catalog=Object.create(null),prices=Object.create(null),categories=[]
  const extras={sides:[],drinks:[]}
- const images=Object.create(null)
+ const images=Object.create(null),adjust=Object.create(null)
+ const accent=/^#[0-9a-f]{6}$/i.test(menu.accent)?menu.accent:'#ff8848'
+ const theme={brand:menu.brand||'Montaí',logo:media(menu.logo),background:media(menu.background),
+  color:/^#[0-9a-f]{6}$/i.test(menu.backgroundColor)?menu.backgroundColor:'#101012',accent,ink:contrast(accent)}
  const paymentNames={pix:'Pix',card:'Cartão',cashier:'Caixa'}
  const payments=menu.methods.map(key=>paymentNames[key]).filter(Boolean)
 const sizes = {
@@ -57,17 +70,18 @@ const isBread=id=>isBase(id)||isTop(id)
  for(const id of ['bbq','ranch','sour','chimichurri','green','baconese','pesto'])sizes[id]=[59,49,2]
  for(const group of menu.categories){
   const items=[]
-  for(const {code,label,detail,price,image} of group.items){
+  for(const {code,label,detail,price,image,photo,scale=100,x=0,y=0} of group.items){
    if(!Number.isSafeInteger(price)||price<0)throw Error('Preço inválido')
    if(group.kind==='layer'){
     if(/^custom_[a-f0-9]{32}$/.test(code)&&Object.hasOwn(sizes,image)&&image!=='slate'&&!isBread(image))sizes[code]=sizes[image]
     if(!Object.hasOwn(sizes,image)||image==='slate'||!Object.hasOwn(sizes,code)||code==='slate')continue
     catalog[code]=label
-    images[code]=image
+    images[code]=media(photo)||image
+    adjust[code]={scale:scale/100,x,y}
     prices[code]=price
     items.push(code)
    }else if(group.kind==='side'||group.kind==='drink'){
-    extras[group.kind==='side'?'sides':'drinks'].push([label,detail||'',price,image,code])
+    extras[group.kind==='side'?'sides':'drinks'].push([label,detail||'',price,media(photo)||image,code])
    }
   }
   if(items.length)categories.push({label:group.label,items})
@@ -96,7 +110,8 @@ function layout(stack,open=false) {
   return indices.map(i=>{
     const id=keys[i], [w,h,step]=sizes[id]
     if(i) y+=(step+gap)*scale
-    return {id,key:i+'-'+id,width:w*scale,height:h*scale,y}
+    const a=adjust[id]||{scale:1,x:0,y:0}
+    return {id,key:i+'-'+id,width:w*scale*a.scale,height:h*scale*a.scale,y:y+a.y*scale,x:a.x*scale}
   })
 }
 function total(stack) {
@@ -104,7 +119,7 @@ function total(stack) {
 }
 const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const money = cents => currency.format(cents/100)
-return {images,createSession,isTop,isBread,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}
+return {theme,images,createSession,isTop,isBread,quote,cartTotal,describe,categories,catalog,change,layout,prices,total,money}
 function quote(stack,auto=true){
  const match=breads[stack.find(isBase)]
  const lid=!stack.some(isTop)&&catalog[match]?match:undefined
@@ -140,7 +155,7 @@ function createSession(enabled=payments){
   if(s.cart.length>40||s.cart.some(x=>x.layers?.length>64)){goto('limit');return}
   goto('sending')
   try{
-   const result=await send({p_request:menu.request_id,p_mode:s.mode==='Comer aqui'?'here':'takeaway',
+   const result=await send({...(menu.slug?{p_slug:menu.slug}:{}),p_request:menu.request_id,p_mode:s.mode==='Comer aqui'?'here':'takeaway',
     p_method:Object.keys(paymentNames).find(k=>paymentNames[k]===s.method),
     p_lines:s.cart.map(x=>x.layers||[x.code]),p_total:cartTotal(s.cart)})
    if(!result){goto('rejected');return}
@@ -169,7 +184,7 @@ function createSession(enabled=payments){
    for(const [name,detail,price,image,code] of extras[page]){
     const count=cart.filter(x=>x.code===code).length
     rows.push({name,detail:detail+' · '+money(price),image,count,
-     more:()=>cart.push({name,detail,price,code,side}),less:()=>{
+     more:()=>cart.push({name,detail,price,code,side,image}),less:()=>{
       const i=cart.map(x=>x.code).lastIndexOf(code)
       if(i>=0)cart.splice(i,1)
      }})
@@ -189,7 +204,7 @@ function createSession(enabled=payments){
    }
    for(const [k,items] of groups){
     const item=items[0],count=items.length
-    rows.push({name:item.name||'Lanche '+(++n),layers:item.layers,icon:item.side?'🍟':'🥤',
+    rows.push({name:item.name||'Lanche '+(++n),layers:item.layers,image:item.image,icon:item.side?'🍟':'🥤',
      detail:item.name?item.detail:describe(item),subtotal:money(item.price*count),count,
      more:()=>cart.push(item),less:()=>cart.splice(cart.indexOf(item),1),
      remove:()=>{for(let i=cart.length-1;i>=0;i--)if(key(cart[i])===k)cart.splice(i,1)}})

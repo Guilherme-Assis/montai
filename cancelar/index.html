@@ -75,6 +75,13 @@ body{margin:0}
 .cart #actions .orange:after{content:'  →'}
 @media(max-height:700px){#actions{position:static}}
 @media(max-width:365px){.option{padding:12px;flex-wrap:wrap}}
+body{background-size:cover;background-position:center;background-attachment:fixed}
+#brand,.mast i{display:flex;align-items:center;gap:9px;overflow:hidden;max-width:65%;font-size:clamp(19px,5vw,32px);overflow-wrap:anywhere}
+.brandPic{width:44px;height:44px;object-fit:contain;border-radius:10px}
+#bag span,#groups [aria-pressed=true],.orange,footer button{color:var(--ink,#241308)}
+.sidePhoto{width:60px;height:60px;object-fit:contain}
+.option:has(.sidePhoto){flex-wrap:wrap}
+.mini .extraPhoto{width:92%;height:92%;object-fit:contain;bottom:50%}
 </style>
 <div id="kiosk"></div><main hidden>
 <header><div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 13C4 1 28 1 29 13ZM3 18Q7 14 12 18T22 18T29 18M3 23H29Q28 29 23 29H9Q4 29 3 23Z"/></svg>Montaí</div>
@@ -91,9 +98,13 @@ body{margin:0}
 </bottom-bar></main>
 <script>
 const kioskPaths={"home":"","mode":"consumo","build":"montar","sides":"acompanhamentos","drinks":"bebidas","cart":"carrinho","payment":"pagamento","confirm":"confirmacao","cancel":"cancelar","receipt":"senha","failed":"falha","retry":"tentar-novamente","sending":"enviando","limit":"limite","rejected":"recusado"}
+const shopPath=location.pathname.match(/^(.*\/)loja\/(?:([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/([a-z-]+))?\/?)?$/)
+const params=typeof URLSearchParams==='undefined'?null:new URLSearchParams(location.search)
+const slug=shopPath?(shopPath[2]||params?.get('slug')||''):'don-burgueria'
+const validSlug=/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
 const initialPath=location.pathname.replace(/\/index\.html$/,'/')
-const segment=initialPath.split('/').filter(Boolean).at(-1)
-const kioskBase=['totem','app',...Object.values(kioskPaths)].includes(segment)
+const segment=shopPath?shopPath[3]:initialPath.split('/').filter(Boolean).at(-1)
+const kioskBase=shopPath?shopPath[1]:['totem','app',...Object.values(kioskPaths)].includes(segment)
  ?initialPath.replace(/[^/]+\/?$/,''):initialPath.endsWith('/')?initialPath:initialPath+'/'
 if(/^https?:$/.test(location.protocol)){
  const base=document.createElement('base')
@@ -103,7 +114,7 @@ if(/^https?:$/.test(location.protocol)){
 function kioskRoute(page){
  if(!/^https?:$/.test(location.protocol))return
  const part=kioskPaths[page]
- const path=kioskBase+(part?part+'/':'')
+ const path=kioskBase+(shopPath?'loja/'+slug+'/':'')+(part?part+'/':'')
  if(location.pathname!==path)history.replaceState(null,'',path)
 }
 </script>
@@ -111,6 +122,34 @@ function kioskRoute(page){
 <script>
 const $=s=>document.querySelector(s)
 const art=id=>'./apps/kiosk/assets/'+id+'.png'
+const photo=id=>id?.startsWith('https://')?id:art(id)
+const preview=window.parent!==window&&params?.has('preview')
+let sample=null,current=null,requestVersion=0
+function brand(data){
+ if(!data)return
+ const t=data.theme
+ document.title=t.brand+' · Monte seu lanche'
+ const style=document.body.style
+ style.setProperty('--accent',t.accent);style.setProperty('--ink',t.ink)
+ style.backgroundColor=t.color
+ style.backgroundImage=(t.background?'linear-gradient(#0009,#0009),url("'+t.background+'")':'linear-gradient(#0005,#0005)')
+ for(const name of document.querySelectorAll('.mast i,#brand')){
+  name.textContent=t.brand
+  name.style.color=t.ink==='#ffffff'?'white':t.accent
+  if(t.logo){
+   const logo=new Image();logo.src=t.logo;logo.alt='';logo.className='brandPic';name.prepend(logo)
+  }
+ }
+ if(preview&&$('.mast small'))$('.mast small').textContent='PRÉVIA'
+}
+async function catalogForShop(){
+ if(preview){
+  if(!sample)throw Error('Prévia indisponível')
+  return createBuilder(sample,async()=>({ticket:1}))
+ }
+ if(!validSlug)throw Error('Loja inválida')
+ return loadMenu(slug)
+}
 function escapeText(value){
  const text=document.createElement('span')
  text.textContent=value
@@ -129,9 +168,19 @@ function home(){
   $('.hero').append(img)
  }
  const start=$('#actions button')
+ const generation=++requestVersion
+ brand(current)
+ if(!preview){
+  catalogForShop().then(data=>{
+   if(generation!==requestVersion)return
+   current=data;brand(data)
+  }).catch(()=>{
+   if(generation===requestVersion&&shopPath)$('#kiosk p').textContent='Loja indisponível. Confira o endereço ou tente novamente.'
+  })
+ }
  start.onclick=async()=>{
   start.disabled=true;start.textContent='Carregando cardápio…'
-  try{mount(await loadMenu())}
+  try{requestVersion++;current=await catalogForShop();brand(current);mount(current)}
   catch{
    start.disabled=false;start.textContent='Tentar novamente'
    $('#kiosk p').textContent='Não foi possível carregar o cardápio. Confira sua conexão.'
@@ -164,7 +213,7 @@ for(const id of categories.flatMap(c=>c.items)){
  const name=escapeText(catalog[id])
  const card=cards[id]=document.createElement('article')
  card.className='card'
- card.innerHTML='<button class="pick"><img alt="" src="'+art(images[id])+'"><span>'+name+'<em>'+money(prices[id])+'</em></span></button><div class="counter"><button aria-label="Retirar '+name+'">−</button><span></span><button class="orange" aria-label="Adicionar '+name+'">+</button></div>'
+ card.innerHTML='<button class="pick"><img alt="" src="'+photo(images[id])+'"><span>'+name+'<em>'+money(prices[id])+'</em></span></button><div class="counter"><button aria-label="Retirar '+name+'">−</button><span></span><button class="orange" aria-label="Adicionar '+name+'">+</button></div>'
  const [pick,minus,plus]=card.querySelectorAll('button')
  pick.onclick=plus.onclick=()=>edit(id,1)
  minus.onclick=()=>edit(id,-1)
@@ -198,15 +247,15 @@ function draw(){
   pick.disabled=plus.disabled=n>0&&isBread(id)
  }
  const old=new Map([...$('#stage').children].map(el=>[el.dataset.key,el]))
- layout(stack,expanded).forEach(({id,key,width,height,y},i)=>{
+ layout(stack,expanded).forEach(({id,key,width,height,y,x},i)=>{
   const el=old.get(key)||new Image()
   if(!old.has(key)){
-   el.src=art(images[id]||id);el.alt=catalog[id]||'Ardósia';el.dataset.key=key
+   el.src=photo(images[id]||id);el.alt=catalog[id]||'Ardósia';el.dataset.key=key
    $('#stage').append(el)
   }
   old.delete(key)
   const shadow=expanded?'0 9px 7px #18090077':'0 '+(i?3:6)+'px 4px #18090088'
-  Object.assign(el.style,{bottom:y+'%',width:width+'%',height:height+'%',zIndex:i,filter:'drop-shadow('+shadow+')'})
+  Object.assign(el.style,{left:(50+x)+'%',bottom:y+'%',width:width+'%',height:height+'%',zIndex:i,filter:'drop-shadow('+shadow+')'})
  })
  old.forEach(el=>el.remove())
 }
@@ -235,6 +284,7 @@ function drawPage(){
  const model=session.screen()
  kiosk.className=page
  kiosk.innerHTML='<div class="mast"><i>Montaí</i><small>DEMONSTRAÇÃO</small></div><h1>'+escapeText(model.title)+'</h1>' + '<p>'+escapeText(model.info)+'</p><div id="choices"></div><div id="actions"></div>'
+ brand(current)
  const choices=$('#choices'),actions=$('#actions')
  function button(parent,text,action,primary=false,label){
   const el=document.createElement('button')
@@ -259,16 +309,21 @@ function drawPage(){
   if(r.remove){
    const mini=document.createElement('div')
    mini.className='mini';mini.setAttribute('aria-hidden','true')
-   if(r.layers)for(const {id,width,height,y} of layout(r.layers)){
+   if(r.layers)for(const {id,width,height,y,x} of layout(r.layers)){
     const img=new Image()
-    img.src=art(images[id]||id)
-    Object.assign(img.style,{width:width+'%',height:height+'%',bottom:y+'%'})
+    img.src=photo(images[id]||id)
+    Object.assign(img.style,{left:(50+x)+'%',width:width+'%',height:height+'%',bottom:y+'%'})
     mini.append(img)
+   }else if(r.image){
+    const pic=new Image();pic.alt='';pic.className='extraPhoto';pic.src=photo(r.image);mini.append(pic)
    }else mini.textContent=r.icon
    line.prepend(mini)
    const title=line.querySelector('b')
    title.outerHTML='<section>'+title.outerHTML+'<strong>'+r.subtotal+'</strong></section>'
    button(line,'Remover',r.remove,false,'Remover '+r.name).className='remove'
+  }
+  if(!r.remove&&r.image){
+   const pic=new Image();pic.alt='';pic.className='sidePhoto';pic.src=photo(r.image);line.prepend(pic)
   }
   if(r.run)line.insertAdjacentHTML('beforeend','<em>→</em>')
   if(r.more){
@@ -317,6 +372,16 @@ $('#spread').onclick=()=>{expanded=!expanded;draw()}
 drawPage()
 }
 home()
+if(preview){
+ $('#actions button').disabled=true
+ window.addEventListener('message',e=>{
+  if(e.source!==window.parent||e.origin!==location.origin||e.data?.type!=='montai-menu'||sample)return
+  sample=e.data.menu
+  try{current=createBuilder(sample);brand(current);$('#actions button').disabled=false}
+  catch{$('#kiosk p').textContent='Ative pelo menos um ingrediente para visualizar a loja.'}
+ })
+}
+if(shopPath&&validSlug)kioskRoute('home')
 if(segment&&Object.values(kioskPaths).includes(segment)){
  kioskRoute('home')
  $('#kiosk p').textContent='Comece um novo pedido para continuar.'

@@ -50,6 +50,17 @@ article button{width:100%;font-size:14px}article .cancel{background:transparent;
 #fields .hot{flex:1}
 #stores{max-width:100%}
 @media(max-width:600px){#tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px}#tabs button{font-size:14px;padding:8px}#workspace .row label,#workspace select{width:100%}.record{gap:10px;padding:12px}.record>div:first-child{width:100%}.record .push{margin-left:0}.record>button{margin-left:auto}#editor{padding:18px}}
+#editor{max-width:510px;max-height:92dvh;overflow:auto}
+.mediaBox{background:#151518;border-radius:18px;padding:14px;display:grid;gap:8px;overflow:hidden}
+.mediaBox label,.mediaBox input{max-width:100%}
+.mediaBox img{width:100%;height:115px;object-fit:contain;pointer-events:none}
+.mediaBox button{justify-self:start;font-size:13px}
+.placement{display:grid;gap:4px}.placement b{color:#ffad7b}
+.placement input[type=range]{min-height:24px;padding:0;accent-color:var(--orange)}
+#preview{padding:12px;width:min(96vw,460px);max-height:96dvh}
+#phone{border:0;width:100%;height:76dvh;border-radius:16px;margin-top:10px;background:#111}
+a.shopLink{color:#ffad7b;padding:10px 0;display:block}
+.record img{width:56px;height:56px;object-fit:contain}
 </style>
 <header><i>Montaí</i><b>Admin</b><small id="badge">Operação</small><select id="stores" aria-label="Restaurante" hidden></select><small class="push" id="who"></small><button hidden id="password">Alterar senha</button><button hidden id="exit">Sair</button></header>
 <form id="login">
@@ -60,6 +71,7 @@ article button{width:100%;font-size:14px}article .cancel{background:transparent;
 <button type="button" id="register">Criar conta</button>
 <button type="button" id="sample">Explorar com pedidos fictícios</button>
 </form>
+<dialog id="preview"><form method="dialog" class="row"><b>Prévia sem gravação</b><button class="push">Fechar</button></form><p id="previewError"></p><iframe title="Prévia da loja" id="phone"></iframe></dialog>
 <dialog id="editor"><form id="fields"></form></dialog>
 <main hidden>
 <nav id="tabs" hidden><button id="queue">Pedidos</button><button id="catalog">Cardápio</button><button id="team">Equipe</button><button id="store">Restaurantes</button></nav>
@@ -133,7 +145,7 @@ async function api(path,body,token=session?.token,method=body?'POST':'GET'){
 function logout(message=''){
  if(session)urlFor('login',true)
  const token=session?.token
- $('#credentials').close();$('#stores').replaceChildren();$('#stores').hidden=$('#password').hidden=true
+ $('#preview').close();$('#credentials').close();$('#stores').replaceChildren();$('#stores').hidden=$('#password').hidden=true
  revision++;workspace.replaceChildren();$('#editor').close();term=filter=''
  session=null;version++;orders=[];reading=false;busy=false
  $('#confirmation').close('no')
@@ -281,7 +293,7 @@ $('#past').onclick=()=>{if(!busy){historyMode=true;urlFor('past');reload(!sessio
 $('#refresh').onclick=()=>reload()
 setInterval(()=>{if(view==='queue'&&session&&!session.preview&&!document.hidden&&!document.querySelector('dialog[open]'))reload()},5000)
 const rpc=(p_store,p_action,p_data={},token=session?.token)=>api('/rest/v1/rpc/manage_montai_store',{p_store,p_action,p_data},token)
-const memberships=token=>api('/rest/v1/memberships?select=role,restaurant_id,restaurants!inner(name,brand,slug,accent,menu_published)&order=restaurant_id',null,token)
+const memberships=token=>api('/rest/v1/memberships?select=role,restaurant_id,restaurants!inner(name,brand,slug,accent,menu_published,logo_path,background_path,background_color)&order=restaurant_id',null,token)
 let view='queue',revision=0,filter='',term='',saving=false
 const shop=()=>session.stores.find(x=>x.restaurant_id===session.store).restaurants
 const workspace=$('#workspace')
@@ -297,9 +309,102 @@ function field(parent,title,value='',type='text',options={}){
  else x.value=value??''
  return x
 }
+const mediaRoot=base+'/storage/v1/object/public/montai-media/'
+const publicRoot=hosted?location.origin+adminRoot.slice(0,-6):'https://guilherme-assis.github.io/montai/'
+function mediaField(form,key,kind,title,initial,fallback=''){
+ const box=el(form,'div',null,'mediaBox')
+ const label=el(box,'label',title)
+ const input=el(label,'input');input.type='file';input.accept='image/png,image/jpeg,image/webp'
+ const img=el(box,'img');img.alt='Prévia de '+title
+ const info=el(box,'small','PNG, JPEG ou WebP • até 3 MB • imagem pública')
+ const reset=button(box,'Remover imagem',()=>{input.value='';path=null;file=null;show()})
+ let file=null,path=initial||null,url=''
+ function show(){
+  if(url)URL.revokeObjectURL(url)
+  url=file?URL.createObjectURL(file):''
+  const src=url||(path?mediaRoot+path:fallback)
+  img.hidden=!src
+  if(src)img.src=src
+  else img.removeAttribute('src')
+  reset.hidden=!file&&!path
+  input.setCustomValidity('')
+ }
+ input.onchange=async()=>{
+  const candidate=input.files[0]
+  if(!candidate)return
+  input.setCustomValidity('Aguarde a validação da imagem.')
+  try{
+   if(!input.accept.split(',').includes(candidate.type)||candidate.size>3145728)throw Error()
+   const pic=await createImageBitmap(candidate)
+   const valid=pic.width*pic.height<=16000000
+   pic.close()
+   if(!valid)throw Error()
+   if(input.files[0]!==candidate)return
+   file=candidate;show()
+   info.textContent='Imagem pública • '+(file.size/1024).toFixed(0)+' KB'
+  }catch{
+   input.setCustomValidity('Selecione uma imagem válida.')
+   info.textContent='Arquivo inválido. Limites de 3 MB e 16 megapixels.'
+   reset.hidden=false
+  }
+ }
+ show()
+ form.uploads.push(async(data,user)=>{
+  if(file){
+   const ext={'image/png':'png','image/webp':'webp','image/jpeg':'jpg'}[file.type]
+   const name=user.store+'/'+kind+'/'+crypto.randomUUID()+'.'+ext
+   const result=await fetch(base+'/storage/v1/object/montai-media/'+name,{
+    method:'POST',body:file,signal:AbortSignal.timeout(45000),
+    headers:{apikey,Authorization:'Bearer '+user.token,'Content-Type':file.type}
+   })
+   if(!result.ok)throw Error(result.status===401?'401':'upload')
+   path=name;file=null
+  }
+  data[key]=path
+ })
+ $('#editor').addEventListener('close',()=>{if(url)URL.revokeObjectURL(url)},{once:true})
+ return img
+}
+function placement(form,item,img){
+ const group=el(form,'div',null,'placement')
+ const values={}
+ for(const [key,text,min,max,start] of [['scale_pct','Tamanho',50,140,100],['shift_x','Horizontal',-15,15,0],['shift_y','Vertical',-15,15,0]]){
+  const label=el(group,'label',text)
+  const hint=el(label,'b')
+  const slider=el(label,'input');slider.type='range';slider.min=min;slider.max=max
+  slider.value=item?.[key]??start
+  slider.oninput=()=>{
+   values[key]=Number(slider.value)
+   hint.textContent=' '+slider.value+'%'
+   img.style.transform='translate('+ (values.shift_x||0)+'%, '+(-(values.shift_y||0))+'%) scale('+values.scale_pct/100+')'
+  }
+  slider.oninput()
+ }
+ form.uploads.push(data=>Object.assign(data,values))
+ return group
+}
+async function previewShop(){
+ const user=session,id=revision
+ const dialog=$('#preview'),frame=$('#phone')
+ const error=$('#previewError')
+ error.textContent='Carregando prévia…'
+ dialog.showModal()
+ try{
+  const menu=await api('/rest/v1/rpc/preview_montai_menu',{p_slug:shop().slug})
+  if(!menu||id!==revision||user!==session||!dialog.open)return
+  frame.onload=()=>{
+   if(!dialog.open||session!==user)return
+   frame.contentWindow.postMessage({type:'montai-menu',menu},location.origin)
+   error.textContent=''
+  }
+  frame.src=publicRoot+'?preview=1'
+ }catch{error.textContent='Não foi possível carregar a prévia.'}
+}
+$('#preview').onclose=()=>{$('#phone').onload=null;$('#phone').removeAttribute('src')}
+
 function editor(title){
  const d=$('#editor'),form=$('#fields')
- form.replaceChildren()
+ form.replaceChildren();form.uploads=[]
  el(form,'h2',title)
  d.showModal()
  return form
@@ -317,6 +422,8 @@ function submit(form,action,values,label='Salvar'){
   saving=true;msg.textContent='Salvando…'
   buttons.querySelectorAll('button').forEach(b=>b.disabled=true)
   try{
+   for(const fn of form.uploads)await fn(data,current)
+   if(current!==session)return
    const result=await rpc(current.store,action,data)
    if(current!==session)return
    if(action==='create'||action==='store'){
@@ -333,7 +440,7 @@ function submit(form,action,values,label='Salvar'){
   }catch(err){
    if(current!==session)return
    if(err.message==='401')return logout('Entre novamente.')
-   msg.textContent=err.message==='409'?'Esse identificador já está em uso.':'Não foi possível confirmar. Reabra a tela e confira os dados antes de repetir.'
+   msg.textContent=err.message==='upload'?'Não foi possível enviar a imagem. Verifique o arquivo e a permissão.':err.message==='409'?'Esse identificador já está em uso.':'Não foi possível confirmar. Reabra a tela e confira os dados antes de repetir.'
   }finally{saving=false;buttons.querySelectorAll('button').forEach(b=>b.disabled=false)}
  }
 }
@@ -346,6 +453,12 @@ function storeForm(create){
  key.required=true;key.maxLength=80
  if(create)key.pattern='[a-z0-9]+(-[a-z0-9]+)*'
  const color=field(f,'Cor da marca',r.accent,'color')
+ if(!create){
+  const bg=field(f,'Cor de fundo',r.background_color||'#101012','color')
+  f.uploads.push(data=>data.background_color=bg.value)
+  mediaField(f,'logo_path','logo','Logomarca',r.logo_path)
+  mediaField(f,'background_path','background','Imagem de fundo',r.background_path)
+ }
  const pub=create?null:field(f,'Publicar cardápio',r.menu_published,'checkbox')
  el(f,'p',create?'O novo restaurante receberá uma cópia independente do cardápio de '+r.name+'. O cardápio começa privado e as vendas ficam desativadas.':'Retirar o cardápio do ar impede novos pedidos no aplicativo.')
  submit(f,create?'create':'store',()=>({label:name.value.trim(),accent:color.value,slug:key.value,brand:key.value,published:!!pub?.checked}))
@@ -362,10 +475,18 @@ function itemForm(cats,items,item){
  const options={}
  for(const x of items)if(x.image_key&&!['base','top'].includes(x.category)&&cats.some(c=>c.code===x.category&&c.kind==='layer'))options[x.image_key]??=x.label
  const image=field(f,'Usar a imagem de',Object.keys(options)[0],'select',options)
+ const pic=mediaField(f,'photo_path','item','Foto do item',item?.photo_path,item?.image_key?publicRoot+'apps/kiosk/assets/'+item.image_key+'.png':'')
+ const sliders=placement(f,item,pic)
+ image.onchange=()=>{if(!item&&!pic.src.startsWith('blob:')){pic.src=publicRoot+'apps/kiosk/assets/'+image.value+'.png';pic.hidden=false}}
  category.onchange=()=>{
   const layer=cats.find(c=>c.code===category.value).kind==='layer'
   image.parentNode.hidden=!!item||!layer
   detail.parentNode.hidden=layer
+  sliders.hidden=!layer
+  if(!item&&!pic.src.startsWith('blob:')){
+   if(layer)image.onchange()
+   else pic.hidden=true
+  }
  }
  category.onchange()
  const available=field(f,'Disponível para venda',item?.available??true,'checkbox')
@@ -400,6 +521,7 @@ function catalog(cats,items){
    for(const x of group){
     const line=el(list,'div',null,'record')
     const name=el(line,'div')
+    if(x.photo_path){const thumb=el(line,'img');thumb.src=mediaRoot+x.photo_path;thumb.alt=''}
     el(name,'b',x.label);el(name,'small',x.available?'Disponível':'Indisponível',x.available?'on':'warning')
     el(line,'b',money(x.price_cents),'push')
     button(line,'Editar',()=>itemForm(cats,items,x))
@@ -424,6 +546,7 @@ async function navigate(next,message='',replace=false){
  const head=el(workspace,'div',null,'row')
  el(head,'h1',$('#'+next).textContent)
  el(head,'small',shop().name,'push')
+ if(next!=='team'&&hosted)button(head,'Pré-visualizar',previewShop)
  const status=el(workspace,'p',message||'Carregando…','feedback')
  try{
   if(next==='catalog'){
@@ -453,6 +576,10 @@ async function navigate(next,message='',replace=false){
     const name=el(line,'div')
     name.style.borderLeft='5px solid '+r.accent;name.style.paddingLeft='12px'
     el(name,'b',r.name);el(name,'small',r.slug+' · '+(r.menu_published?'Publicado':'Privado'))
+    if(r.menu_published){
+     const link=el(name,'a','Abrir loja ↗','shopLink')
+     link.href=publicRoot+'loja/'+r.slug+'/';link.target='_blank';link.rel='noopener'
+    }
     if(m.restaurant_id===session.store)button(line,'Editar',()=>storeForm(false))
     else button(line,'Selecionar',()=>{$('#stores').value=m.restaurant_id;$('#stores').onchange()})
    }
