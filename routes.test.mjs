@@ -28,3 +28,4 @@ test('endereço por loja mantém o slug durante a montagem',()=>{
  assert.equal(base.href,'https://example.org/montai/')
  assert.equal(url,'/montai/loja/nova-loja/montar/')
 })
+test('cozinha publicada com o montador compartilhado',()=>assert.equal(files.get('cozinha/index.html'),'cozinha/index.html'))

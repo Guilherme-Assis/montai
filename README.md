@@ -64,3 +64,7 @@ No painel web, escolha Restaurantes, selecione uma loja e use Editar para config
 O bucket público montai-media aceita PNG, JPEG e WebP até 3 MiB. O painel limita a 16 megapixels. Só envie imagens de divulgação. Desvincular uma imagem não apaga o objeto. Cada loja tem seu próprio diretório. A cópia inicial de uma loja utiliza as imagens padrão. Gerentes podem enviar fotos de itens e proprietários também podem alterar a identidade visual.
 
 Acesse /loja/identificador/ após publicar o cardápio. O Pages redireciona slugs novos pelo 404.html para /loja/?slug=identificador e restaura a URL. Para Expo, defina EXPO_PUBLIC_MONTAI_STORE com o identificador antes de empacotar. A loja padrão continua sendo don-burgueria. O fluxo de caixa continua em demonstração.
+
+## Protótipo da cozinha
+
+Acesse /cozinha/ para testar com pedidos fictícios. O cronômetro mostra o tempo na etapa atual. Toque no lanche para conferir as camadas. Os controles permitem avançar, desfazer a última ação por cinco segundos, filtrar por consumo e simular novos pedidos. A demonstração reinicia ao recarregar e não altera o Supabase.
