@@ -88,7 +88,7 @@ body.dark{color-scheme:dark;background:#101216;color:#fafafa;--line:#41464e;--mu
 .dark .action{background:var(--tone)}.dark #add{background:#ff8951;color:#25190e}
 .dark #notice{color:#ff9990}.dark h2 svg{color:inherit}
 body.tv main{max-width:none;padding:14px 2%}
-.tv #tools,.tv #reset,.tv .action,.tv #toast{display:none}
+.tv #tools,.tv #reset,.tv article .action,.tv #toast{display:none}
 .tv #board{margin:0;align-items:start}
 .tv section{padding:10px}
 .tv h2{font-size:clamp(21px,1.7vw,36px);padding-bottom:10px}
@@ -107,12 +107,44 @@ body.tv main{max-width:none;padding:14px 2%}
 @media(max-width:1100px){#shop{display:none}.product b{font-size:17px}.ingredients label{font-size:14px}.row{flex-wrap:wrap}.ingredients{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}}
 @media(max-width:880px){header{gap:7px}#display button{padding:0 9px}#board{grid-template-columns:repeat(3,minmax(318px,1fr))}.tv #board{grid-template-columns:1fr}.tv section{display:none}.tv section.focus{display:block}#demo{font-size:11px}time{display:none}}
 @media(max-width:650px){#display{order:5;width:100%}#display button{flex:1}.square{width:42px;height:44px}#board{grid-template-columns:repeat(3,96%)}.ingredients{grid-template-columns:1fr 1fr}.ingredients label{font-size:15px}#demo{margin-left:auto}header{padding:8px 3%}#tools{gap:8px}#pages{margin:auto}.tv #display{width:100%}}
+#login{width:min(430px,95vw);padding:28px}
+#login form,#login label{display:grid;gap:10px}
+#login form{margin-top:20px;gap:16px}
+#login input,#login select{width:100%;height:48px;border:1px solid var(--line);font:inherit;border-radius:10px;padding:10px;margin:0}
+#login .action{background:#c64a14;margin:0}
+#loginError{color:#c85630;margin:10px 0}
+#local{width:100%;margin-top:14px}
+#connection{font-size:14px;font-weight:650}
+#connection:empty{display:none}
+#login::backdrop{background:#14161afb}
+#login button:disabled,button:disabled{opacity:.55;cursor:wait}
+dialog .product figure{width:130px}
+dialog article{box-shadow:none}
+body.linked #shop{display:block;max-width:240px;overflow-wrap:anywhere}
+body.linked #demo{margin-left:0}
+@media(max-width:810px){body.linked #shop{max-width:150px;font-size:13px}body.linked header{gap:6px}}
 </style>
-<header><div class="brand"><span id="logo"></span>Montaí</div><span id="shop">Don Burgueria</span><div id="display"><button id="work">Operacional</button><button id="tv">Modo TV</button></div><span id="pages" hidden></span><span class="push" id="demo">Demonstração</span><time></time><button class="square" id="sound"></button><button class="square" id="theme"></button><button class="square" id="reset" aria-label="Reiniciar demonstração" title="Reiniciar demonstração"></button><button class="square" id="full" aria-label="Tela cheia" title="Tela cheia"></button></header>
+<header><div class="brand"><span id="logo"></span>Montaí</div><span id="shop">Don Burgueria</span><div id="display"><button id="work">Operacional</button><button id="tv">Modo TV</button></div><span id="pages" hidden></span><span class="push" id="demo">Demonstração</span><span id="connection" role="status"></span><button id="link">Conectar</button><time></time><button class="square" id="sound"></button><button class="square" id="theme"></button><button class="square" id="reset" aria-label="Reiniciar demonstração" title="Reiniciar demonstração"></button><button class="square" id="full" aria-label="Tela cheia" title="Tela cheia"></button></header>
 <main><div class="row" id="tools"><div><h1>Cozinha</h1><p id="summary"></p><span id="notice"></span></div>
 <nav class="push" aria-label="Filtrar pedidos"></nav><button id="add">Simular pedido</button></div>
 <div id="board"></div></main>
-<dialog></dialog><div hidden id="toast" role="status"></div>
+<dialog></dialog>
+<dialog id="login">
+<div class="brand">Montaí</div><h1>Cozinha</h1>
+<form id="signin">
+<label>Usuário ou e-mail<input id="user" autocomplete="username" required></label>
+<label>Senha<input type="password" id="password" autocomplete="current-password" required></label>
+<button class="action">Entrar</button>
+</form>
+<form id="choose" hidden>
+<label>Restaurante<select id="stores"></select></label>
+<label>Fila<select id="environment"><option value="demo">Teste sincronizado</option><option value="live">Vendas pagas</option></select></label>
+<p>Use a mesma loja e fila no caixa, na cozinha e na TV.</p>
+<button class="action">Abrir cozinha</button><button id="back" type="button">Trocar conta</button>
+</form>
+<p id="loginError" role="alert"></p>
+<button id="local" type="button">Explorar demonstração local</button>
+</dialog><div hidden id="toast" role="status"></div>
 <script src="../packages/builder/index.js"></script>
 <script>
 const $=s=>document.querySelector(s)
@@ -270,7 +302,7 @@ function paginate(){
 window.addEventListener('resize',paginate)
 setInterval(()=>{if(tv&&!document.hidden){page++;paginate()}},10000)
 window.addEventListener('storage',e=>{
- if(e.key!==storageKey)return
+ if(connection||login.open||e.key!==storageKey)return
  const previous=serial
  if(!readState())return
  $('dialog').close();$('#toast').hidden=true
@@ -293,13 +325,13 @@ function ingredients(o){
 $('#board').onchange=e=>{
  const {order:id,index}=e.target.dataset
  const o=orders.find(o=>o.id===+id)
- if(!o||tv)return
+ if(connection||!o||tv)return
  if(e.target.checked)o.checked.add(+index)
  else o.checked.delete(+index)
  save()
 }
 function timer(o){
- const sec=Math.floor((Date.now()-o.since)/1000)
+ const sec=Math.max(0,Math.floor((Date.now()-o.since)/1000))
  const pad=n=>String(n).padStart(2,'0')
  return '<span class="timer push '+(sec>=600?'late':sec>=300?'warn':'')+'" title="Tempo nesta etapa">'+icon('clock')+pad(Math.floor(sec/60))+':'+pad(sec%60)+'</span>'
 }
@@ -322,6 +354,7 @@ function action(o){
  return tv||o.stage===3?'':'<button class="action" data-advance="'+o.id+'">'+actions[o.stage]+icon(o.stage?'check':'arrow')+'</button>'
 }
 function card(o){
+ if(o.uuid)return liveCard(o)
  const product=stack(o)+'<span><b>1× '+titles[o.recipe]+'</b>'+(tv?'':'<small>Ver montagem</small>')+'</span>'
  return '<article><div class="row"><strong>#'+o.id+'</strong><span class="mode">'+mode(o)+'</span>'+(o.stage===3?'':'<div class="push" data-clock="'+o.id+'"></div>')+'</div>'+
  (tv?'<div class="product">'+product+'</div>':'<button class="product" data-open="'+o.id+'" aria-label="Ver montagem do pedido '+o.id+'">'+product+icon('next')+'</button>')+
@@ -330,15 +363,16 @@ function card(o){
 function render(){
  $('#board').classList.toggle('history',filter===3)
  const active=orders.filter(o=>o.stage<3)
- $('#summary').textContent=active.length+' em aberto · '+(orders.length-active.length)+' entregues'
+ $('#summary').textContent=active.length+' em aberto · '+(orders.length-active.length)+(connection?' entregues em 24 h':' entregues')
  $('nav').innerHTML=['Todos','Comer aqui','Para levar','Entregues'].map((x,i)=>'<button data-filter="'+i+'" aria-pressed="'+(filter===i)+'">'+x+'</button>').join('')
  $('#board').innerHTML=(filter===3?[3]:[0,1,2]).map(i=>{
   const queue=orders.filter(o=>o.stage===i&&(!filter||filter===3||o.take===filter-1)).sort((a,b)=>i===3?b.since-a.since:a.since-b.since)
   return '<section style="--tone:'+tones[i]+';--wash:'+washes[i]+'"><h2>'+icon(['wait','cook','done','done'][i])+stages[i]+'<span class="count">'+queue.length+'</span></h2>'+(queue.map(card).join('')||'<p class="empty">Nenhum pedido</p>')+'</section>'
  }).join('')
- tick();paginate()
+ tick();paginate();if(connection)controls()
 }
 function detail(o){
+ if(o.uuid)return liveDetail(o)
  const d=$('dialog')
  d.style.setProperty('--tone',tones[o.stage])
  const all=[...layers(o).map(x=>x==='sauce'&&o.note==='Molho à parte'?'Separar molho da casa':labels[x]),...o.extras]
@@ -360,6 +394,7 @@ document.addEventListener('click',e=>{
  if(open)detail(orders.find(o=>o.id===+open))
  if(advance){
   const o=orders.find(o=>o.id===+advance)
+  if(connection){writeOrder(o);return}
   const prev=o.since
   o.stage++;o.since=Date.now();save();$('dialog').close();render()
   const toast=$('#toast')
@@ -379,7 +414,11 @@ $('#add').insertAdjacentHTML('afterbegin',icon('plus'))
 $('#add').onclick=()=>{orders.push(order(simulation(++serial)));save();chime();filter=0;render();$('#board').scrollLeft=0;document.querySelector('[data-open="'+serial+'"]').scrollIntoView({block:'nearest'})}
 soundIcon()
 try{theme(localStorage.getItem('montai.kds.dark')==='true')}catch{theme(false)}
-if(!readState())reset()
+orders=[];serial=130
+</script>
+<script src="./sync.js"></script>
+<script>
 display(tv)
 setInterval(tick,1000)
+login.showModal()
 </script></html>
