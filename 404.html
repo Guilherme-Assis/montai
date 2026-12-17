@@ -1,0 +1,10 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Montaí</title>
+<body style="background:#151518;color:white;font:18px system-ui;padding:10%">
+<p id="status">Página não encontrada.</p>
+<script>
+const shop=location.pathname.match(/^((?:\/montai)?\/)loja\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/[a-z-]+)?\/?$/)
+if(shop){
+ document.getElementById('status').textContent='Abrindo loja…'
+ location.replace(shop[1]+'loja/?slug='+shop[2])
+}
+</script></body></html>

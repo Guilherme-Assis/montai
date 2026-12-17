@@ -56,3 +56,11 @@ Use npm run dev na raiz. O servidor aceita a raiz e o prefixo /montai/ usado no 
 - /admin/pedidos/, /admin/historico/, /admin/cardapio/, /admin/equipe/, /admin/restaurantes/ e /admin/senha/ exigem login. Após autenticação, o painel abre a área solicitada se o perfil permitir.
 
 Para publicar, rode npm test e npm run build:pages. Publique somente o conteúdo de dist/pages na raiz da branch gh-pages. No GitHub Pages, selecione Deploy from a branch, gh-pages e / (root). Ao alterar o app, gere e publique a pasta de novo. O servidor local e a publicação usam o mesmo mapa de páginas e recursos em routes.mjs.
+
+## Sprint 7 • Identidade visual por loja
+
+No painel web, escolha Restaurantes, selecione uma loja e use Editar para configurar logo, cor de destaque, cor de fundo e foto de fundo. Salve e use Pré-visualizar para experimentar o fluxo sem registrar pedidos, mesmo antes de publicar. Em Cardápio, edite uma camada para trocar a foto, ajustar o tamanho de 50% a 140% e deslocar o centro em até 15% nos dois eixos. Prefira PNG transparente para as camadas.
+
+O bucket público montai-media aceita PNG, JPEG e WebP até 3 MiB. O painel limita a 16 megapixels. Só envie imagens de divulgação. Desvincular uma imagem não apaga o objeto. Cada loja tem seu próprio diretório. A cópia inicial de uma loja utiliza as imagens padrão. Gerentes podem enviar fotos de itens e proprietários também podem alterar a identidade visual.
+
+Acesse /loja/identificador/ após publicar o cardápio. O Pages redireciona slugs novos pelo 404.html para /loja/?slug=identificador e restaura a URL. Para Expo, defina EXPO_PUBLIC_MONTAI_STORE com o identificador antes de empacotar. A loja padrão continua sendo don-burgueria. O fluxo de caixa continua em demonstração.

@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import {AppState,Easing,Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
+import {ImageBackground,AppState,Easing,Animated,ScrollView,View,Text,Pressable,Image,useWindowDimensions} from 'react-native'
 const {loadMenu}=require('../../packages/builder')
 const art={
  arugula:require('./assets/arugula.png'),
@@ -33,12 +33,21 @@ const art={
  tomato:require('./assets/tomato.png'),cheddar:require('./assets/cheddar.png')
 }
 const orange='#ff8644',white='#fff6eb',panel='#272528'
+const Theme=React.createContext({accent:orange,ink:'#23150e'})
+const source=id=>id?.startsWith('https://')?{uri:id}:art[id]
+function Logo({theme}){
+ return <View style={{flexDirection:'row',alignItems:'center',gap:8,flexShrink:1}}>
+  {!!theme.logo&&<Image source={{uri:theme.logo}} resizeMode="contain" style={{width:44,height:44}}/>}
+  <Text numberOfLines={1} style={{...title,flexShrink:1,fontStyle:'italic',color:white,fontSize:26}}>{theme.brand}</Text>
+ </View>
+}
 const row={flexDirection:'row',alignItems:'center',gap:8}
 const title={color:white,fontWeight:'800',fontSize:20}
 function Btn({text,onPress,active,disabled,label}){
+ const {accent:orange,ink}=React.useContext(Theme)
  return <Pressable accessibilityRole="button" accessibilityLabel={label||text} disabled={disabled} onPress={onPress}
  style={{paddingHorizontal:13,minWidth:44,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:18,backgroundColor:active?orange:panel,opacity:disabled ? .48 : 1}}>
- <Text style={{color:active?'#23150e':white,fontWeight:'700'}}>{text}</Text></Pressable>
+ <Text style={{color:active?ink:white,fontWeight:'700'}}>{text}</Text></Pressable>
 }
 function Layer({item,w,open,index}){
  const drop=React.useRef(new Animated.Value(item.id==='slate'?0:1)).current
@@ -50,8 +59,8 @@ function Layer({item,w,open,index}){
   ]).start()
  },[drop])
  const size=item.width*w/100
- return <Animated.Image source={art[item.image||item.id]} resizeMode="stretch" style={{
-  position:'absolute',left:(w-size)/2,width:size,height:w*item.height/100,
+ return <Animated.Image source={source(item.image||item.id)} resizeMode="stretch" style={{
+  position:'absolute',left:(w-size)/2+w*(item.x||0)/100,width:size,height:w*item.height/100,
   bottom:w*(item.y-item.height/2)/100,
   filter:[{dropShadow:{offsetX:0,offsetY:open?8:3,standardDeviation:open?6:3,color:index?'#210c0066':'#0009'}}],
   transform:[{translateY:Animated.multiply(drop,-w*.48)}]
@@ -59,17 +68,21 @@ function Layer({item,w,open,index}){
 }
 export default function App(){
  const [data,update]=useState(null)
+ const [theme,setTheme]=useState({accent:orange,ink:'#23150e',color:'#141316',brand:'Montaí'})
+ const slug=process.env.EXPO_PUBLIC_MONTAI_STORE||'don-burgueria'
+ React.useEffect(()=>{let live=true;loadMenu(slug).then(m=>{if(live)setTheme(m.theme)}).catch(()=>{});return ()=>{live=false}},[])
  const [status,mark]=useState('idle')
  const {width,height}=useWindowDimensions()
  const w=Math.min(width-28,height*.42,660)
  async function start(){
   if(status==='loading')return
   mark('loading')
-  try{update(await loadMenu());mark('idle')}catch{mark('error')}
+  try{const menu=await loadMenu(slug);setTheme(menu.theme);update(menu);mark('idle')}catch{mark('error')}
  }
- if(data)return <Order data={data} finish={()=>update(null)}/>
- return <ScrollView style={{backgroundColor:'#141316'}} contentContainerStyle={{flexGrow:1,justifyContent:'center',padding:20,gap:18}}>
- <Text style={{...title,color:orange,fontStyle:'italic',fontSize:34}}>Montaí</Text>
+ return <Theme.Provider value={theme}><ImageBackground style={{flex:1,backgroundColor:theme.color}} source={theme.background?{uri:theme.background}:undefined}>
+ <View style={{flex:1,backgroundColor:'#0006'}}>
+ {data?<Order data={data} finish={()=>update(null)}/>:<ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',padding:20,gap:18}}>
+ <Logo theme={theme}/>
  <Text style={{...title,fontSize:36}}>Seu lanche, do seu jeito.</Text>
  <View style={{width:w,height:w*.8,alignSelf:'center'}}>
  {['slate','bottom','lettuce','beef','cheddar','bacon','tomato','top'].map((id,i)=>
@@ -77,9 +90,11 @@ export default function App(){
  </View>
  <Text style={{color:white}}>{status==='error'?'Não foi possível carregar o cardápio. Confira sua conexão.':'Demonstração • Sem cobrança'}</Text>
  <Btn active text={status==='loading'?'Carregando cardápio…':status==='error'?'Tentar novamente':'Toque para começar'} disabled={status==='loading'} onPress={start}/>
- </ScrollView>
+ </ScrollView>}
+ </View></ImageBackground></Theme.Provider>
 }
 function Order({data,finish}){
+ const theme=data.theme,orange=theme.accent
  const {images,createSession,isBread,isTop,quote,categories,catalog,change,layout,prices,money}=data
  const [stack,set]=useState([]),[step,go]=useState(0),[open,split]=useState(false)
  const [auto,toggle]=useState(true)
@@ -126,16 +141,17 @@ function Order({data,finish}){
  if(page!=='build'){
   const model=f.screen()
 
-  return <View onTouchStart={touch} style={{flex:1,backgroundColor:'#141316'}}>
+  return <View onTouchStart={touch} style={{flex:1}}>
    <ScrollView key={page} contentContainerStyle={{flexGrow:1,justifyContent:'center',padding:22,paddingVertical:52,maxWidth:740,width:'100%',alignSelf:'center',gap:16}}>
-    <Text style={{color:orange,fontWeight:'900',fontStyle:'italic',fontSize:34}}>Montaí</Text>
+    <Logo theme={theme}/>
     <Text style={{...title,fontSize:page==='receipt'?58:34}}>{model.title}</Text>
     {!!model.info&&<Text style={{color:'#e1d5cd',fontSize:17}}>{model.info}</Text>}
     {model.rows.map((r,i)=>{
      const Box=r.run?Pressable:View
      return <Box key={i} onPress={r.run?()=>run(r.run):undefined} style={{...bar,backgroundColor:panel,borderRadius:20,padding:14,flexWrap:'wrap'}}>
+      {!r.remove&&!!r.image&&<Image source={source(r.image)} resizeMode="contain" style={{width:50,height:50}}/>}
       {r.remove&&<View style={{width:76,height:76,borderRadius:16,backgroundColor:'#171518',alignItems:'center',justifyContent:'center'}}>
-       {r.layers?layout(r.layers).map((item,index)=><Layer key={item.key} item={{...item,image:images[item.id]}} w={76} open={false} index={index}/>):<Text style={{fontSize:34}}>{r.icon}</Text>}
+       {r.layers?layout(r.layers).map((item,index)=><Layer key={item.key} item={{...item,image:images[item.id]}} w={76} open={false} index={index}/>):r.image?<Image source={source(r.image)} style={{width:70,height:70}} resizeMode="contain"/>:<Text style={{fontSize:34}}>{r.icon}</Text>}
       </View>}
       <View style={{flex:1,minWidth:140,gap:6}}>
        {r.remove&&<Text style={{color:orange,fontSize:18,fontWeight:'800'}}>{r.subtotal}</Text>}
@@ -158,8 +174,8 @@ function Order({data,finish}){
    </ScrollView>
   </View>
  }
- return <View onTouchStart={touch} style={{flex:1,backgroundColor:'#141316',paddingHorizontal:14,paddingTop:height<700?28:48,paddingBottom:28}}>
- <View style={bar}><Text style={{...title,fontSize:30,fontStyle:'italic',color:orange}}>Montaí</Text>
+ return <View onTouchStart={touch} style={{flex:1,paddingHorizontal:14,paddingTop:height<700?28:48,paddingBottom:28}}>
+ <View style={bar}><Logo theme={theme}/>
  <Btn text={'Carrinho · '+cart.length} onPress={()=>run(()=>f.goto('cart'))} disabled={busy}/></View>
  <View pointerEvents={busy?'none':'auto'} style={{flex:1}}>
  <ScrollView contentContainerStyle={{gap:10,paddingBottom:18}}>
@@ -183,7 +199,7 @@ function Order({data,finish}){
  const full=n>0&&isBread(id)
  return <View key={id} style={{...row,backgroundColor:'#211f22',padding:8,borderRadius:18,flexWrap:'wrap'}}>
  <Pressable disabled={full} onPress={()=>edit(id,1)} style={{...row,flex:1,minWidth:138}}>
- <Image source={art[images[id]]} resizeMode="stretch" style={{width:width<370?44:68,height:50}}/>
+ <Image source={source(images[id])} resizeMode="stretch" style={{width:width<370?44:68,height:50}}/>
  <View style={{flex:1}}><Text style={{...title,fontSize:14}}>{catalog[id]}</Text><Text style={{color:orange}}>{money(prices[id])}</Text></View>
  </Pressable>
  <Btn text="−" label={'Retirar '+catalog[id]} disabled={!n} onPress={()=>edit(id,-1)}/>

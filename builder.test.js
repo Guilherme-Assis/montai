@@ -195,3 +195,25 @@ test('ingrediente cadastrado usa preço próprio e a imagem selecionada',()=>{
  assert.equal(b.images[id],'beef')
  assert.equal(b.layout([id])[1].height,b.layout(['beef'])[1].height)
 })
+test('identidade e transformações de camada são isoladas por loja',()=>{
+ const m=structuredClone(menu)
+ const folder='a'.repeat(36),photo=folder+'/item/'+folder+'.png'
+ Object.assign(m,{brand:'Teste',accent:'#111111',logo:folder+'/logo/'+folder+'.webp'})
+ Object.assign(m.categories.find(c=>c.code==='protein').items[0],{photo,scale:80,x:-7,y:3})
+ const b=createBuilder(m),original=fixture.layout(['beef'])[1],layer=b.layout(['beef'])[1]
+ assert.equal(layer.x,-7)
+ assert.equal(layer.y,original.y+3)
+ assert.equal(layer.width,original.width*.8)
+ assert.ok(b.images.beef.endsWith(photo))
+ assert.equal(b.theme.ink,'#ffffff')
+ assert.equal(fixture.images.beef,'beef')
+ assert.equal(createBuilder({...m,logo:'https://example.org'}).theme.logo,null)
+})
+test('a loja do pedido é a mesma do menu',async()=>{
+ let sent
+ const f=createBuilder({...menu,slug:'outra-loja'},async payload=>{sent=payload;return {ticket:1}}).createSession()
+ f.goto('mode');f.screen().rows[0].run();f.add(quote(['beef']))
+ f.goto('payment');f.screen().rows[0].run();await f.screen().actions[0].run()
+ assert.equal(sent.p_slug,'outra-loja')
+ await assert.rejects(loadMenu('errada',async()=>({ok:true,json:async()=>({...menu,slug:'outra-loja'})})))
+})

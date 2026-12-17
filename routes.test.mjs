@@ -20,3 +20,11 @@ test('recursos e URLs do totem preservam o prefixo da publicação',()=>{
   assert.equal(url,'/montai/carrinho/')
  }
 })
+test('endereço por loja mantém o slug durante a montagem',()=>{
+ const js=readFileSync(new URL('index.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0]
+ const base={}
+ let url
+ vm.runInNewContext(js+"\nkioskRoute('build')",{URLSearchParams,location:{pathname:'/montai/loja/nova-loja/',protocol:'https:',origin:'https://example.org'},document:{createElement:()=>base,head:{append(){}}},history:{replaceState(a,b,path){url=path}}})
+ assert.equal(base.href,'https://example.org/montai/')
+ assert.equal(url,'/montai/loja/nova-loja/montar/')
+})
