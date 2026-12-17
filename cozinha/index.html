@@ -1,0 +1,182 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montaí • Cozinha</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f1;color:#232321;font:15px system-ui,sans-serif;--line:#e6e4df;--muted:#716f69;--orange:#ed591d}
+button{cursor:pointer;background:white;border:1px solid var(--line);border-radius:12px;font:inherit;font-weight:650;min-height:44px;color:inherit;padding:0 15px;touch-action:manipulation}
+button:hover{filter:brightness(.96)}button:active{transform:scale(.98)}button:focus-visible{outline:3px solid #497ddd}
+svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,.row,button,h2,.timer,.brand,.mode,nav,aside{display:flex;align-items:center;gap:9px}
+button{justify-content:center}header{padding:14px 3%;background:white;border-bottom:1px solid var(--line);gap:20px}
+.brand{color:var(--orange);font:bold italic 32px Georgia;letter-spacing:-2px;gap:7px}.brand svg{width:34px;height:34px;stroke-width:2.2}
+#shop{border-left:1px solid #ddd;padding:5px 0 5px 21px;font-weight:650}
+.push{margin-left:auto}time,.timer,strong{font-variant-numeric:tabular-nums}time{font-size:20px;font-weight:650}
+.square{width:44px;padding:0}#demo{background:#fff2e7;color:#a94412;border:1px solid #ffdcc3;border-radius:24px;padding:6px 12px;font-weight:650;font-size:13px}
+main{max-width:1800px;margin:auto;padding:26px 3%}
+h1,h2,p,figure{margin:0}h1{font-size:34px;letter-spacing:-1.6px;line-height:1.2}p,small{color:var(--muted);font-size:14px;line-height:1.45}
+#summary{margin-top:5px}nav{padding:4px;background:#eae9e4;border-radius:14px;gap:2px}nav button{min-height:38px;border:0;background:none;font-size:14px;color:#66645f}
+nav button[aria-pressed=true]{background:white;color:#222;box-shadow:0 1px 4px #0001;border-radius:10px}
+#add{background:#242421;color:white;border-color:transparent;margin-left:7px}
+#board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:26px}
+section{min-width:0;background:var(--wash);border-radius:21px;padding:14px;align-self:start}
+h2{padding:3px 5px 15px;font-size:19px;letter-spacing:-.5px}h2 svg{color:var(--tone);width:23px;height:23px}
+.count{border-radius:30px;background:var(--tone);color:white;font-size:14px;padding:4px 10px;margin-left:auto}
+article{background:white;border-radius:16px;padding:18px;box-shadow:0 2px 4px #392c1a0b,0 0 0 1px #00000007;overflow:hidden}
+article+article{margin-top:14px}strong{font-size:26px;letter-spacing:-1.1px}
+.timer{font-weight:700;padding:6px 10px;border-radius:9px;background:#f2f3f2;color:#535853;font-size:15px;gap:5px}
+.timer svg,.mode svg{width:16px;height:16px}.warn{background:#fff3d7;color:#975900}.late{background:#ffe7e5;color:#b82826}
+.mode{color:#676760;font-size:13px;font-weight:550;gap:5px}
+.product{width:100%;text-align:left;justify-content:start;padding:12px 0;background:none;border:0;border-radius:0;border-block:1px dashed #dedcd7;margin:14px 0;gap:12px}
+.product:hover{color:var(--tone)}.product b{display:block;font-size:16px;margin-bottom:4px}.product small{display:block;font-size:13px;font-weight:450}
+.product>svg{width:16px;color:#898982;margin-left:auto}
+figure{position:relative;flex:none;width:clamp(72px,6.3vw,114px);aspect-ratio:1;background:radial-gradient(#ffdcaf75,#f9f6ef);border-radius:15px}
+figure img{position:absolute;transform:translate(-50%,50%);filter:drop-shadow(0 2px 2px #44220030)}
+.extra{display:flex;gap:9px;margin-top:6px;font-size:14px}.extra b{color:#77736c}
+aside{font-size:13px;line-height:1.4;padding:9px 11px;background:#fff6de;color:#815106;border-radius:9px;margin-top:12px;font-weight:600}
+aside svg{width:17px}.action{width:100%;margin-top:15px;background:var(--tone);color:white;border:0;min-height:46px}
+.empty{text-align:center;padding:32px 10px}
+dialog{border:0;border-radius:24px;padding:24px;width:min(780px,96vw);color:inherit;max-height:94dvh}
+dialog::backdrop{background:#17191191;backdrop-filter:blur(4px)}
+.detail{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:22px;margin-top:18px}
+.detail figure{width:100%;aspect-ratio:.85;background:radial-gradient(#644121,#231c17);overflow:hidden}
+.detail label{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);font-weight:550;cursor:pointer;min-height:45px}
+input{accent-color:#118258;width:20px;height:20px}.detail label:has(:checked){color:#81827b;text-decoration:line-through}
+#toast{display:flex;gap:16px;align-items:center;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#262623;padding:8px 12px 8px 20px;color:white;border-radius:16px;box-shadow:0 6px 30px #0002;white-space:nowrap}
+#toast button{color:#ffaf75;background:none;border:0}[hidden]{display:none!important}
+@media(max-width:1100px){#board{gap:10px}section{padding:9px}article{padding:13px}.product{gap:7px}.mode{font-size:12px}.row{flex-wrap:wrap}main{padding:20px 2%}strong{font-size:23px}.timer{font-size:13px;padding:5px}.product b{font-size:15px}header{gap:10px}}
+@media(max-width:880px){#board{grid-template-columns:repeat(3,minmax(275px,1fr));overflow:auto;scroll-snap-type:x mandatory;padding-bottom:20px}section{scroll-snap-align:start}#shop{display:none}#tools{gap:12px}h1{font-size:28px}}
+@media(max-width:650px){header{padding:10px 4%;gap:8px}time{display:none}.brand{font-size:26px}.brand svg{width:27px}#demo{font-size:11px;padding:6px}main{padding:18px 4%}#board{grid-template-columns:repeat(3,94%);margin-top:16px}nav{order:3;width:100%}nav button{flex:auto;padding:0 4px}#add{margin-left:auto;font-size:13px;padding:0 9px}#summary{font-size:12px}.detail{grid-template-columns:1fr}.detail figure{width:min(250px,100%);margin:auto}dialog{padding:16px}#toast{font-size:13px}.mode{font-size:13px}}
+</style>
+<header><div class="brand"><span id="logo"></span>Montaí</div><span id="shop">Don Burgueria</span><span class="push" id="demo">Demonstração</span><time></time><button class="square" id="reset" aria-label="Reiniciar demonstração" title="Reiniciar demonstração"></button><button class="square" id="full" aria-label="Tela cheia" title="Tela cheia"></button></header>
+<main><div class="row" id="tools"><div><h1>Cozinha</h1><p id="summary"></p></div>
+<nav class="push" aria-label="Filtrar pedidos"></nav><button id="add">Simular pedido</button></div>
+<div id="board"></div></main>
+<dialog></dialog><div hidden id="toast" role="status"></div>
+<script src="../packages/builder/index.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+const paths={
+ burger:'M3 10a9 7 0 0 1 18 0ZM3 14q2-2 5 0t5 0 5 0 3 0M3 18h18q0 4-4 4H7q-4 0-4-4Z',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+ wait:'M6 3h12M6 21h12M7 3v3q0 3 5 6-5 3-5 6v3M17 3v3q0 3-5 6 5 3 5 6v3',
+ cook:'M6 16a5 5 0 1 1 1-10 5.5 5.5 0 0 1 10 0 5 5 0 1 1 1 10v5H6ZM6 17h12M12 13v4',
+ done:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+ bag:'M4 8h16l1 13H3ZM9 10V6a3 3 0 0 1 6 0v4',
+ here:'M5 3v6a3 3 0 0 0 6 0V3M8 3v18M19 21V3q-5 3-4 11h4',
+ next:'M9 6l6 6-6 6',arrow:'M4 12h16m-6-6 6 6-6 6',check:'M5 12l5 5L20 7',
+ plus:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6 6 18',reset:'M4 10a8 8 0 1 1 2 8M4 4v6h6',
+ full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+ note:'M12 8v5m0 3v.1M12 3 2 21h20Z'
+}
+const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[id]+'"/></svg>'
+const stages=['Aguardando','Em preparo','Prontos','Entregues']
+const actions=['Iniciar preparo','Marcar como pronto','Entregar pedido']
+const tones=['#da521b','#5459c8','#12805c','#5a605d'],washes=['#f6e9df','#e9e9f6','#e1efe7','#e8eae8']
+const labels={bottom:'Base brioche',top:'Topo brioche',aus:'Base australiana',ausTop:'Topo australiano',beef:'Carne 130 g',cheddar:'Cheddar',bacon:'Bacon',lettuce:'Alface',tomato:'Tomate',onion:'Cebola roxa',sauce:'Molho da casa',chicken:'Frango empanado',prato:'Queijo prato',caramel:'Cebola caramelizada'}
+const {layout}=createBuilder({methods:[],categories:[{kind:'layer',label:'Montagem',items:Object.entries(labels).map(([code,label])=>({code,label,price:0,image:code}))}]})
+const recipes=[
+ ['bottom','beef','cheddar','beef','cheddar','bacon','sauce','top'],
+ ['aus','beef','prato','caramel','bacon','ausTop'],
+ ['bottom','chicken','prato','lettuce','tomato','sauce','top'],
+ ['bottom','beef','cheddar','lettuce','tomato','onion','top']
+]
+const titles=['Brioche duplo','Australiano com bacon','Frango crocante','Brioche com salada']
+const samples=[
+ [128,0,663,0,1,['Batata palito','Coca-Cola'],'Molho à parte'],
+ [129,0,206,2,0,['Guaraná']],
+ [130,0,65,1,1,[]],
+ [125,1,529,1,0,['Batata rústica','Coca-Cola Zero']],
+ [127,1,249,3,1,['Onion rings'],'Sem cebola'],
+ [123,2,158,2,1,['Batata palito','Guaraná']],
+ [124,2,83,0,0,['Coca-Cola']]
+]
+let orders,filter=0,serial,undoTimer
+const mode=o=>icon(o.take?'bag':'here')+(o.take?'Para levar':'Comer aqui')
+const layers=o=>recipes[o.recipe].filter(x=>!(o.note==='Sem cebola'&&x==='onion'))
+function order([id,stage,seconds,recipe,take,extras,note]){
+ return {id,stage,since:Date.now()-seconds*1000,recipe,take,extras,note,checked:new Set()}
+}
+function stack(o,open=false){
+ const ids=layers(o).filter(x=>x!=='sauce'||o.note!=='Molho à parte')
+ const parts=layout(ids,open)
+ if(open){
+  const gap=80/(parts.length-1)
+  parts.forEach((l,i)=>{
+   l.y=9+i*gap
+   l.width*=1.32
+   l.height*=.9
+  })
+ }
+ return '<figure aria-hidden="true">'+parts.map(l=>'<img alt="" src="../apps/kiosk/assets/'+l.id+'.png" style="width:'+l.width+'%;height:'+l.height+'%;bottom:'+l.y+'%;left:50%">').join('')+'</figure>'
+}
+function timer(o){
+ const sec=Math.floor((Date.now()-o.since)/1000)
+ const pad=n=>String(n).padStart(2,'0')
+ return '<span class="timer push '+(sec>=600?'late':sec>=300?'warn':'')+'" title="Tempo nesta etapa">'+icon('clock')+pad(Math.floor(sec/60))+':'+pad(sec%60)+'</span>'
+}
+function tick(){
+ $('time').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})
+ document.querySelectorAll('[data-clock]').forEach(e=>e.innerHTML=timer(orders.find(o=>o.id===+e.dataset.clock)))
+}
+function extras(o){
+ return o.extras.map(x=>'<div class="extra"><b>1×</b>'+x+'</div>').join('')+(o.note?'<aside>'+icon('note')+o.note+'</aside>':'')
+}
+function action(o){
+ return o.stage===3?'':'<button class="action" data-advance="'+o.id+'">'+actions[o.stage]+icon(o.stage?'check':'arrow')+'</button>'
+}
+function card(o){
+ const desc=layers(o).slice(1,-1).map(x=>labels[x]).join(' · ')
+ return '<article><div class="row"><strong>#'+o.id+'</strong><span class="mode">'+mode(o)+'</span>'+(o.stage===3?'':'<div class="push" data-clock="'+o.id+'"></div>')+'</div>'+
+ '<button class="product" data-open="'+o.id+'" aria-label="Ver montagem do pedido '+o.id+'">'+stack(o)+'<span><b>1× '+titles[o.recipe]+'</b><small>'+desc+'</small></span>'+icon('next')+'</button>'+extras(o)+action(o)+'</article>'
+}
+function render(){
+ const active=orders.filter(o=>o.stage<3)
+ $('#summary').textContent=active.length+' em aberto · '+(orders.length-active.length)+' entregues'
+ $('nav').innerHTML=['Todos','Comer aqui','Para levar','Entregues'].map((x,i)=>'<button data-filter="'+i+'" aria-pressed="'+(filter===i)+'">'+x+'</button>').join('')
+ $('#board').innerHTML=(filter===3?[3]:[0,1,2]).map(i=>{
+  const queue=orders.filter(o=>o.stage===i&&(!filter||filter===3||o.take===filter-1)).sort((a,b)=>i===3?b.since-a.since:a.since-b.since)
+  return '<section style="--tone:'+tones[i]+';--wash:'+washes[i]+'"><h2>'+icon(['wait','cook','done','done'][i])+stages[i]+'<span class="count">'+queue.length+'</span></h2>'+(queue.map(card).join('')||'<p class="empty">Nenhum pedido</p>')+'</section>'
+ }).join('')
+ tick()
+}
+function detail(o){
+ const d=$('dialog')
+ d.style.setProperty('--tone',tones[o.stage])
+ const all=[...layers(o).map(x=>x==='sauce'&&o.note==='Molho à parte'?'Separar molho da casa':labels[x]),...o.extras]
+ d.innerHTML='<div class="row"><strong>Pedido #'+o.id+'</strong><span class="mode">'+mode(o)+'</span><button class="square push" aria-label="Fechar">'+icon('close')+'</button></div>'+
+ '<div class="detail">'+stack(o,true)+'<div><h2>'+titles[o.recipe]+'</h2><p>Monte da base ao topo</p>'+(o.note?'<aside>'+icon('note')+o.note+'</aside>':'')+
+ all.map((name,i)=>(i===layers(o).length?'<br><b>Acompanhamentos e bebidas</b>':'')+'<label><input type="checkbox" '+(o.checked.has(i)?'checked':'')+'>'+name+'</label>').join('')+'</div></div>'+action(o)
+ d.querySelector('button').onclick=()=>d.close()
+ d.querySelectorAll('input').forEach((input,i)=>input.onchange=()=>input.checked?o.checked.add(i):o.checked.delete(i))
+ d.showModal()
+}
+function reset(){
+ orders=samples.map(order);filter=0;serial=130;$('#toast').hidden=true;render()
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ const {advance,open,filter:f}=b.dataset
+ if(f!=null){filter=+f;render();$('#board').scrollLeft=0}
+ if(open)detail(orders.find(o=>o.id===+open))
+ if(advance){
+  const o=orders.find(o=>o.id===+advance)
+  const prev=o.since
+  o.stage++;o.since=Date.now();$('dialog').close();render()
+  const toast=$('#toast')
+  clearTimeout(undoTimer)
+  toast.innerHTML='Pedido #'+o.id+' · '+['','Em preparo','Pronto','Entregue'][o.stage]+'<button>Desfazer</button>'
+  toast.hidden=false
+  toast.querySelector('button').onclick=()=>{o.stage--;o.since=prev;toast.hidden=true;render()}
+  undoTimer=setTimeout(()=>toast.hidden=true,5000)
+ }
+})
+$('#logo').innerHTML=icon('burger')
+$('#full').innerHTML=icon('full')
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+if(!document.fullscreenEnabled)$('#full').hidden=true
+$('#reset').innerHTML=icon('reset');$('#reset').onclick=reset
+$('#add').insertAdjacentHTML('afterbegin',icon('plus'))
+$('#add').onclick=()=>{orders.push(order([++serial,0,0,serial%4,serial%2,['Batata palito']]));filter=0;render();$('#board').scrollLeft=0;document.querySelector('[data-open="'+serial+'"]').scrollIntoView({block:'nearest'})}
+reset();setInterval(tick,1000)
+</script></html>
