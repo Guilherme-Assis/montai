@@ -67,4 +67,8 @@ Acesse /loja/identificador/ após publicar o cardápio. O Pages redireciona slug
 
 ## Protótipo da cozinha
 
-Acesse /cozinha/ para testar com pedidos fictícios. O cronômetro mostra o tempo na etapa atual. Toque no lanche para conferir as camadas. Os controles permitem avançar, desfazer a última ação por cinco segundos, filtrar por consumo e simular novos pedidos. A demonstração reinicia ao recarregar e não altera o Supabase.
+Acesse /cozinha/ para testar com pedidos fictícios. O cronômetro mostra o tempo na etapa atual. Toque no lanche para conferir as camadas. Os controles permitem avançar, desfazer a última ação por cinco segundos, filtrar por consumo e simular novos pedidos. A demonstração salva os pedidos no navegador e não altera o Supabase. Use o botão de reinício para restaurar os exemplos.
+
+No modo Operacional, marque as camadas no cartão ou abra a montagem ampliada. O relógio de cada pedido mede o tempo na etapa atual. Após 5 minutos o relógio fica amarelo. Aos 10 minutos o cartão ganha borda vermelha pulsante, fixa para quem usa movimento reduzido.
+
+O link /cozinha/?modo=tv abre a visão de leitura. As telas giram a cada 10 segundos quando há mais pedidos do que espaço. Use o ícone de som em cada aba para habilitar o aviso de novos pedidos. A demonstração sincroniza abas da mesma origem no mesmo perfil de navegador. A comunicação entre dispositivos exige integração futura com o backend.
